@@ -324,12 +324,15 @@ RES512 = os.path.join(HERE, "res512")
 NEPTUNE_PROFILES_DIR = os.environ.get("NEPTUNE_PROFILES", os.path.join(HERE, "..", "profiles", "neptune"))
 NEPTUNE_MACHINE = "elegoo_neptune_3pro"
 # Profile id (what the Worker sends) -> (Dalton's quality_changes name, Cura quality_type file layer
-# or None). qq_fowler is "not_supported" in his Cura: no quality layer at all (checked against his
-# Makeup Organizer G-code: first layer 0.3 mm = fdmprinter's default, not a quality file's).
+# or None, user-layer values). qq_fowler is "not_supported" in his Cura: no quality layer at all
+# (checked against his Makeup Organizer G-code: first layer 0.3 mm = fdmprinter's default, not a
+# quality file's). Dalton runs qq_fowler at 0.15 or 0.2 (2026-11-28): with no quality layer, Cura's
+# 0.2 is the same profile with layer_height = 0.2 in the user layer, which is what the 0.20 entry is.
 NEPTUNE_PROFILES = {
-    "neptune_minis": ("fowler_minis_v1", "0.10"),
-    "neptune_everyday": ("qq_fowler", None),
-    "neptune_parts": ("fowler_parts_v1", "0.15"),
+    "neptune_minis": ("fowler_minis_v1", "0.10", {}),
+    "neptune_everyday": ("qq_fowler", None, {}),
+    "neptune_everyday_020": ("qq_fowler", None, {"layer_height": "0.2"}),
+    "neptune_parts": ("fowler_parts_v1", "0.15", {}),
 }
 # Cura 5.12 XmlMaterialProfile.__material_settings_setting_map (only keys our material file has
 # matter, but keep the whole list so a new file cannot slip a key past us).
@@ -386,8 +389,9 @@ def read_material_512(path, machine):
 
 def resolve_neptune(profile="neptune_everyday", gl_user=None, ex_user=None):
     """Every final setting value for one Neptune 3 Pro slice (Cura 5.12), same shape as resolve()."""
-    gl_user, ex_user = dict(gl_user or {}), dict(ex_user or {})
-    qc_name, layer = NEPTUNE_PROFILES[profile]
+    qc_name, layer, extra = NEPTUNE_PROFILES[profile]
+    # The profile's own user-layer values first; the student's choices (never layer_height) on top.
+    gl_user, ex_user = {**extra, **(gl_user or {})}, {**extra, **(ex_user or {})}
     gprops, gmeta = load_definition(NEPTUNE_MACHINE, find_def_512)
     ext_id = gmeta["machine_extruder_trains"]["0"]
     eprops, _ = load_definition(ext_id, find_def_512)

@@ -11,7 +11,7 @@ import unittest
 fake_resolve = types.ModuleType("resolve")
 fake_resolve.resolve = lambda quality, gl_user=None, ex_user=None, material_id="polylite_pla": {}
 fake_resolve.resolve_neptune = lambda profile, gl_user=None, ex_user=None: {}
-fake_resolve.NEPTUNE_PROFILES = {"neptune_minis": None, "neptune_everyday": None, "neptune_parts": None}
+fake_resolve.NEPTUNE_PROFILES = {"neptune_minis": None, "neptune_everyday": None, "neptune_everyday_020": None, "neptune_parts": None}
 fake_run = types.ModuleType("run")
 fake_run.ENGINE = sys.executable  # server.py asks the engine for its version once; any program will do
 sys.modules["resolve"] = fake_resolve

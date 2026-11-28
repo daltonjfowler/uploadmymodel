@@ -21,7 +21,7 @@ test('the Neptune is off until a teacher ticks it', () => {
 });
 
 test('each printer has its own layer heights', () => {
-  assert.deepEqual(qualitiesFor('neptune3pro').map((q) => q.id), ['neptune_everyday', 'neptune_parts', 'neptune_minis']);
+  assert.deepEqual(qualitiesFor('neptune3pro').map((q) => q.id), ['neptune_everyday', 'neptune_everyday_020', 'neptune_parts', 'neptune_minis']);
   assert.deepEqual(qualitiesFor('workhorse').map((q) => q.id), ['high_speed', 'standard', 'high_detail']);
   const r = validateSettings({ printer: 'neptune3pro' });
   assert.equal(r.ok, true);
@@ -45,7 +45,8 @@ test('the slicer gets the profile id, Generic PLA 1.75 and the printer; Workhors
 
 test('the profile ids match the slicer\'s list (engine/resolve.py NEPTUNE_PROFILES)', () => {
   const py = readFileSync(new URL('../engine/resolve.py', import.meta.url), 'utf8');
-  const block = py.slice(py.indexOf('NEPTUNE_PROFILES = {'), py.indexOf('}', py.indexOf('NEPTUNE_PROFILES = {')));
+  // Up to the dict's closing brace on its own line (entries hold {} of their own).
+  const block = py.slice(py.indexOf('NEPTUNE_PROFILES = {'), py.indexOf('\n}', py.indexOf('NEPTUNE_PROFILES = {')));
   const ids = [...block.matchAll(/"(neptune_\w+)"/g)].map((m) => m[1]).sort();
   assert.deepEqual(ids, qualitiesFor('neptune3pro').map((q) => q.id).sort());
   for (const q of qualitiesFor('neptune3pro')) assert.match(block, new RegExp(`"${q.id}": \\("${q.curaName}"`));
@@ -88,4 +89,25 @@ test('the Worker checks the plate against the chosen printer\'s bed', () => {
   [[10, 10, 0], [250, 10, 0], [10, 50, 10]].forEach((p, i) => p.forEach((n, a) => v.setFloat32(84 + 12 + i * 12 + a * 4, n, true)));
   assert.equal(checkPlateSTL(buf).ok, true);
   assert.equal(checkPlateSTL(buf, NEPTUNE).ok, false);
+});
+
+test('Everyday comes in 0.15 and 0.20 (Dalton runs qq_fowler at both)', () => {
+  const both = qualitiesFor('neptune3pro').filter((q) => q.curaName === 'qq_fowler').map((q) => q.layerMm);
+  assert.deepEqual(both, [0.15, 0.2]);
+  assert.equal(toCuraOverrides({ printer: 'neptune3pro', quality: 'neptune_everyday_020' }).quality_type, 'neptune_everyday_020');
+  assert.match(summarize({ printer: 'neptune3pro', quality: 'neptune_everyday_020' }), /^Neptune · Everyday 0\.20 mm/);
+});
+
+test('the page\'s Neptune numbers match what the slicer works out (engine/reference)', () => {
+  for (const q of qualitiesFor('neptune3pro')) {
+    const r = JSON.parse(readFileSync(new URL(`../engine/reference/resolved_${q.id}_512.json`, import.meta.url), 'utf8'));
+    const e = r.extruder0;
+    assert.equal(Number(r.global.layer_height), q.layerMm, `${q.id} layer`);
+    assert.equal(Number(r.global.layer_height_0), q.firstLayerMm, `${q.id} first layer`);
+    assert.equal(Number(e.material_print_temperature), q.nozzleC, `${q.id} nozzle`);
+    assert.equal(Number(e.material_print_temperature_layer_0), q.firstLayerNozzleC, `${q.id} first-layer nozzle`);
+    assert.equal(`${e.cool_fan_speed}%`, q.fan, `${q.id} fan`);
+    assert.equal(Number(e.cool_fan_full_layer), q.fanFullLayer, `${q.id} fan full layer`);
+    assert.equal(Number(r.global.material_bed_temperature), 70, `${q.id} bed`);
+  }
 });

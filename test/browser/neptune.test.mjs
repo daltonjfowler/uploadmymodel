@@ -53,7 +53,7 @@ const bedX = (page) => page.evaluate(() => window.umm.viewer.printer.bed.x);
   check('Neptune bed 235 mm', await bedX(page), 235);
   check('chip names the Neptune', await page.$eval('#printerChip strong', (e) => e.textContent), 'Elegoo Neptune 3 Pro');
   check('chip says 1.75 mm PLA', await page.$eval('#printerChip small', (e) => e.textContent), '0.4 mm nozzle · Generic PLA 1.75 mm');
-  check('layer heights are Dalton\'s profiles', await page.$$eval('.seg.quality button strong', (b) => b.map((x) => x.textContent)), ['Everyday', 'Parts', 'Minis']);
+  check('layer heights are Dalton\'s profiles', await page.$$eval('.seg.quality button strong', (b) => b.map((x) => x.textContent)), ['Everyday', 'Everyday', 'Parts', 'Minis']);
   check('summary says Neptune', /^Neptune · Everyday 0\.15 mm/.test(await page.$eval('.settings-summary', (e) => e.textContent)), true);
   await page.click('.tabs [role=tab]:has-text("Custom")');
   check('Custom has the Printer section', await page.isVisible('.cat-head:has-text("Printer")'), true);
@@ -88,6 +88,7 @@ if (key && /127\.0\.0\.1|localhost/.test(root)) {
     const { ctx, page } = await open(null, { mockSlice: false });
     await page.click('.seg.printer button:has-text("Neptune 3 Pro")');
     await page.waitForTimeout(200);
+    await page.click('.seg.quality button:has-text("0.20")'); // Everyday at 0.2 mm
     await page.click('#sample').catch(() => {});
     await page.fill('.name-field input[autocomplete="given-name"]', 'Dalton');
     await page.click('#action button.primary');
@@ -100,6 +101,7 @@ if (key && /127\.0\.0\.1|localhost/.test(root)) {
     check('made by CuraEngine 5.12', /;Generated with Cura_SteamEngine 5\.12\.0/.test(text), true);
     check('for the Neptune', /;TARGET_MACHINE\.NAME:ELEGOO NEPTUNE 3 Pro/.test(text), true);
     check('heats to 210 °C, bed 70 °C (Everyday)', /^M190 S70$/m.test(text) && /^M109 S210$/m.test(text), true);
+    check('Everyday 0.20: 0.2 mm layers', /^;Layer height: 0\.2$/m.test(text), true);
     check('Elegoo start: purge line', /G1 Y120\.0 F600\.0 E15 ;Draw the first line/.test(text), true);
     const xs = [...text.matchAll(/^G[01] .*X(-?[\d.]+)/gm)].map((m) => Number(m[1]));
     check('every X inside the 235 mm bed', Math.max(...xs) <= 235 && Math.min(...xs) >= 0, true);

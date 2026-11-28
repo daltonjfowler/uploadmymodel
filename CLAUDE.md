@@ -122,7 +122,8 @@ Container skeleton (`Desktop\uploadmylaser\uploadmylaser`).
   a second printer students see only when the teacher ticks it (class setup `printers`, Workhorse only by
   default). It slices with **CuraEngine 5.12.0** (the home PC's Cura; Linux AppImage in the Dockerfile,
   started through `container/run-engine-512.sh`), Cura 5.12's own Elegoo files (`engine/res512/`, never
-  edit) and Dalton's own Cura profiles (`profiles/neptune/`: qq_fowler = Everyday, fowler_parts_v1 = Parts,
+  edit) and Dalton's own Cura profiles (`profiles/neptune/`: qq_fowler = Everyday at 0.15 or 0.20 (he runs both;
+  0.20 = the same profile with layer_height 0.2 in the user layer), fowler_parts_v1 = Parts,
   fowler_minis_v1 = Minis; `engine/resolve.py resolve_neptune`). Generic PLA 1.75 only, bed 235 x 235 x
   280 (page, Worker and container all check it), Elegoo's default start G-code (Dalton's pick), files end
   in `-n3pro`. No ARM tab, colour pauses or USB copy on it (written for the Workhorse). Toward the

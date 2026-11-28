@@ -130,20 +130,27 @@ export const QUALITIES = [
   },
   // Elegoo Neptune 3 Pro: Dalton's own three Cura 5.12 profiles (profiles/neptune/). Each id is what
   // goes to the slicer (container/server.py, engine/resolve.py NEPTUNE_PROFILES). Numbers from
-  // resolve_neptune(); temperatures are Generic PLA 1.75 + his profile, bed 70 °C (Elegoo's +10).
+  // resolve_neptune() (fanFullLayer = cool_fan_full_layer); temperatures are Generic PLA 1.75 + his
+// profile, bed 70 °C (Elegoo's +10).
   {
     id: 'neptune_everyday', printer: 'neptune3pro', curaName: 'qq_fowler', label: 'Everyday',
-    layerMm: 0.15, firstLayerMm: 0.3, nozzleC: 210, firstLayerNozzleC: 210, fan: '100%',
+    layerMm: 0.15, firstLayerMm: 0.3, nozzleC: 210, firstLayerNozzleC: 210, fan: '100%', fanFullLayer: 4,
     blurb: 'Your qq_fowler profile. Thick first layer that sticks well.',
   },
   {
+    // Dalton runs qq_fowler at 0.15 or 0.2 (2026-11-28): the same profile with 0.2 mm layers.
+    id: 'neptune_everyday_020', printer: 'neptune3pro', curaName: 'qq_fowler', label: 'Everyday',
+    layerMm: 0.2, firstLayerMm: 0.3, nozzleC: 210, firstLayerNozzleC: 210, fan: '100%', fanFullLayer: 3,
+    blurb: 'Your qq_fowler profile with 0.2 mm layers. Faster, lines a little more visible.',
+  },
+  {
     id: 'neptune_parts', printer: 'neptune3pro', curaName: 'fowler_parts_v1', label: 'Parts',
-    layerMm: 0.16, firstLayerMm: 0.2, nozzleC: 215, firstLayerNozzleC: 215, fan: '80%',
+    layerMm: 0.16, firstLayerMm: 0.2, nozzleC: 215, firstLayerNozzleC: 215, fan: '80%', fanFullLayer: 5,
     blurb: 'Your fowler_parts_v1 profile. Sturdy parts, a little hotter, fan at 80%.',
   },
   {
     id: 'neptune_minis', printer: 'neptune3pro', curaName: 'fowler_minis_v1', label: 'Minis',
-    layerMm: 0.08, firstLayerMm: 0.2, nozzleC: 210, firstLayerNozzleC: 210, fan: '100%',
+    layerMm: 0.08, firstLayerMm: 0.2, nozzleC: 210, firstLayerNozzleC: 210, fan: '100%', fanFullLayer: 3,
     blurb: 'Your fowler_minis_v1 profile. Very thin layers, slow, for miniatures. Takes a long time.',
   },
 ];
@@ -189,7 +196,7 @@ export const SIMPLE_ADHESION = ['skirt', 'brim'];
 
 // Recommended shows these layer heights; Custom has all three (Fine detail is for the few who need it).
 // The Neptune's three are Dalton's own profiles: all three in Recommended.
-export const SIMPLE_QUALITIES = ['high_speed', 'standard', 'neptune_everyday', 'neptune_parts', 'neptune_minis'];
+export const SIMPLE_QUALITIES = ['high_speed', 'standard', 'neptune_everyday', 'neptune_everyday_020', 'neptune_parts', 'neptune_minis'];
 
 export const WALL_CHOICES = [
   { id: 2, label: '2 walls (1.0 mm)', blurb: 'The class default.' },
@@ -314,7 +321,7 @@ function neptuneLockedRows(settings) {
     ['First layer', 'Slow, so it sticks'],
   ] },
   { section: 'Cooling', rows: [
-    ['Part fan', `Off on layer 1, ${q.fan} from layer 4`],
+    ['Part fan', `Off on layer 1, ${q.fan} from layer ${q.fanFullLayer}`],
   ] },
   { section: 'Printer', rows: [
     ['Start', 'Heat, home, two purge lines at the left edge'],
