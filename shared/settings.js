@@ -26,7 +26,40 @@ export const PRINTER = {
   // support. It is the class default; students may change it (SUPPORT_ANGLE below). The page
   // paints faces past the chosen angle red, so "red" means what the slicer will hold up.
   supportAngleDeg: 60,
+  id: 'workhorse',
+  short: 'Workhorse',
+  // One wall line, for the wall count labels.
+  wallMm: 0.5,
+  // Copy to the printer's SD card over USB (web/src/printer-usb.js), ARM tab, colour pauses: all
+  // written and tested for the Workhorse only.
+  usbCopy: true,
+  arm: true,
 };
+
+// Dalton's home printer (2026-11-28). Sliced by CuraEngine 5.12 (the version on his home PC) with his
+// own Cura profiles and Cura 5.12's Elegoo files (engine/resolve.py resolve_neptune). Students only
+// see it when a teacher ticks it on the teacher page (class setup `printers`).
+export const NEPTUNE = {
+  id: 'neptune3pro',
+  name: 'Elegoo Neptune 3 Pro',
+  short: 'Neptune 3 Pro',
+  toolHead: '0.4 mm nozzle',
+  material: 'Generic PLA',
+  filamentMm: 1.75,
+  // Cura 5.12 elegoo_neptune_3pro.def.json (machine_width / depth / height).
+  bed: { x: 235, y: 235, z: 280 },
+  edgeMarginMm: 5,
+  supportAngleDeg: 45,
+  wallMm: 0.42, // Cura's line width for it: nozzle + 0.02
+  usbCopy: false,
+  arm: false,
+};
+
+export const PRINTERS = [PRINTER, NEPTUNE];
+
+export function printerById(id) {
+  return PRINTERS.find((p) => p.id === id) ?? PRINTER;
+}
 
 // The filaments the class may use (Dalton 2026-09-28: Polymaker PETG and TPU besides PLA). Each is
 // LulzBot's own 2.85 mm material file + its Workhorse SE quality files (engine/resolve.py
@@ -95,7 +128,36 @@ export const QUALITIES = [
     firstLayerNozzleC: 205,
     blurb: 'Thin layers for small details, like faces or tiny text. Takes much longer.',
   },
+  // Elegoo Neptune 3 Pro: Dalton's own three Cura 5.12 profiles (profiles/neptune/). Each id is what
+  // goes to the slicer (container/server.py, engine/resolve.py NEPTUNE_PROFILES). Numbers from
+  // resolve_neptune(); temperatures are Generic PLA 1.75 + his profile, bed 70 °C (Elegoo's +10).
+  {
+    id: 'neptune_everyday', printer: 'neptune3pro', curaName: 'qq_fowler', label: 'Everyday',
+    layerMm: 0.15, firstLayerMm: 0.3, nozzleC: 210, firstLayerNozzleC: 210, fan: '100%',
+    blurb: 'Your qq_fowler profile. Thick first layer that sticks well.',
+  },
+  {
+    id: 'neptune_parts', printer: 'neptune3pro', curaName: 'fowler_parts_v1', label: 'Parts',
+    layerMm: 0.16, firstLayerMm: 0.2, nozzleC: 215, firstLayerNozzleC: 215, fan: '80%',
+    blurb: 'Your fowler_parts_v1 profile. Sturdy parts, a little hotter, fan at 80%.',
+  },
+  {
+    id: 'neptune_minis', printer: 'neptune3pro', curaName: 'fowler_minis_v1', label: 'Minis',
+    layerMm: 0.08, firstLayerMm: 0.2, nozzleC: 210, firstLayerNozzleC: 210, fan: '100%',
+    blurb: 'Your fowler_minis_v1 profile. Very thin layers, slow, for miniatures. Takes a long time.',
+  },
 ];
+
+/** The layer heights (quality profiles) one printer offers. */
+export function qualitiesFor(printerId) {
+  const id = printerById(printerId).id;
+  return QUALITIES.filter((q) => (q.printer ?? 'workhorse') === id);
+}
+
+/** What a printer starts at: the Workhorse's class default, the Neptune's Everyday profile. */
+export function defaultQualityFor(printerId) {
+  return printerById(printerId).id === 'workhorse' ? CLASS_DEFAULTS.quality : 'neptune_everyday';
+}
 
 export const INFILL_PATTERNS = [
   { id: 'grid', label: 'Grid', blurb: 'Criss-cross lines. The class default. Strong and quick.' },
@@ -126,7 +188,8 @@ export const ADHESION_CHOICES = [
 export const SIMPLE_ADHESION = ['skirt', 'brim'];
 
 // Recommended shows these layer heights; Custom has all three (Fine detail is for the few who need it).
-export const SIMPLE_QUALITIES = ['high_speed', 'standard'];
+// The Neptune's three are Dalton's own profiles: all three in Recommended.
+export const SIMPLE_QUALITIES = ['high_speed', 'standard', 'neptune_everyday', 'neptune_parts', 'neptune_minis'];
 
 export const WALL_CHOICES = [
   { id: 2, label: '2 walls (1.0 mm)', blurb: 'The class default.' },
@@ -134,11 +197,18 @@ export const WALL_CHOICES = [
   { id: 4, label: '4 walls (2.0 mm)', blurb: 'Very tough outside, for parts that get screwed or snapped.' },
 ];
 
+/** WALL_CHOICES with the wall thickness of one printer's line width (0.42 mm on the Neptune). */
+export function wallChoicesFor(printerId) {
+  const w = printerById(printerId).wallMm;
+  return WALL_CHOICES.map((c) => ({ ...c, label: `${c.id} walls (${+(c.id * w).toFixed(2)} mm)` }));
+}
+
 // The class defaults. From the class profile current_lulzbot_9_18 (tree supports touching the
 // plate, 20% infill, skirt, 2 walls; grid is Cura LE's LulzBot default pattern), except the layer
 // height: LulzBot's Standard profile instead of the class profile's High Detail (Dalton 2026-09-26:
 // most prints do not need fine detail).
 export const CLASS_DEFAULTS = Object.freeze({
+  printer: 'workhorse',
   material: 'polylite_pla',
   quality: 'standard',
   infillDensity: 20,
@@ -192,6 +262,8 @@ export const SETTINGS = [
 ];
 
 export const SECTIONS = [
+  // Only shown when the teacher allows more than one printer (web/src/settings-panel.js).
+  { id: 'printer', label: 'Printer', icon: '🖨' },
   { id: 'material', label: 'Material', icon: '🧵' },
   { id: 'quality', label: 'Quality', icon: '▤' },
   { id: 'walls', label: 'Walls', icon: '▢' },
@@ -204,6 +276,7 @@ export const SECTIONS = [
 // (High Detail matches the school G-code, docs/HARDWARE.md). The server never reads these: the
 // frozen profile files are the only source.
 export function lockedRows(settings) {
+  if (printerById(settings?.printer).id === 'neptune3pro') return neptuneLockedRows(settings);
   const q = qualityById(settings?.quality);
   const m = materialById(settings?.material);
   const [nozzle, first] = m.nozzle[q.id];
@@ -227,10 +300,37 @@ export function lockedRows(settings) {
   ];
 }
 
+// The Neptune's rows come from Dalton's Cura profiles and Elegoo's Cura 5.12 files.
+function neptuneLockedRows(settings) {
+  const q = qualityById(settings?.quality, 'neptune3pro');
+  return [
+  { section: 'Material', rows: [
+    ['Filament', 'Generic PLA, 1.75 mm'],
+    ['Nozzle temperature', `${q.nozzleC} °C (${q.firstLayerNozzleC} °C first layer)`],
+    ['Bed temperature', '70 °C'],
+  ] },
+  { section: 'Speed', rows: [
+    ['Print speed', `From your ${q.curaName} profile`],
+    ['First layer', 'Slow, so it sticks'],
+  ] },
+  { section: 'Cooling', rows: [
+    ['Part fan', `Off on layer 1, ${q.fan} from layer 4`],
+  ] },
+  { section: 'Printer', rows: [
+    ['Start', 'Heat, home, two purge lines at the left edge'],
+    ['End', 'Retract, present the print, heaters off'],
+  ] },
+  ];
+}
+
 const byId = (list, id) => list.find((o) => o.id === id);
 
-export function qualityById(id) {
-  return byId(QUALITIES, id) ?? byId(QUALITIES, CLASS_DEFAULTS.quality);
+/** A quality by id; one that is missing or belongs to another printer gives that printer's default. */
+export function qualityById(id, printerId) {
+  const q = byId(QUALITIES, id);
+  if (printerId === undefined) return q ?? byId(QUALITIES, CLASS_DEFAULTS.quality);
+  const pid = printerById(printerId).id;
+  return q && (q.printer ?? 'workhorse') === pid ? q : byId(QUALITIES, defaultQualityFor(pid));
 }
 
 /**
@@ -265,6 +365,13 @@ export function validateSettings(input) {
     if (MATERIALS.some((m) => m.id === input.material)) settings.material = input.material;
     else errors.push('material: not one of the choices');
   }
+  if ('printer' in input) {
+    if (PRINTERS.some((p) => p.id === input.printer)) settings.printer = input.printer;
+    else errors.push('printer: not one of the choices');
+  }
+  // A layer height belongs to one printer. Left out: that printer's default. Another printer's: wrong.
+  if (!('quality' in input)) settings.quality = defaultQualityFor(settings.printer);
+  else if ((qualityById(settings.quality).printer ?? 'workhorse') !== settings.printer) errors.push('quality: not a layer height of that printer');
   return errors.length ? { ok: false, errors } : { ok: true, settings };
 }
 
@@ -275,8 +382,10 @@ export function validateSettings(input) {
 export function toCuraOverrides(settings) {
   const s = { ...CLASS_DEFAULTS, ...settings };
   const supportOn = s.support !== 'none';
-  return {
-    quality_type: qualityById(s.quality).curaName.toLowerCase(),
+  const neptune = s.printer === 'neptune3pro';
+  const out = {
+    // The Neptune's profile goes by its id (container/server.py checks it against its own list).
+    quality_type: neptune ? qualityById(s.quality, 'neptune3pro').id : qualityById(s.quality).curaName.toLowerCase(),
     wall_line_count: s.walls,
     infill_sparse_density: s.infillDensity,
     infill_pattern: s.infillPattern,
@@ -286,19 +395,24 @@ export function toCuraOverrides(settings) {
     support_infill_rate: TREE_SUPPORT_INFILL,
     support_angle: s.supportAngle,
     adhesion_type: s.adhesion,
-    material: materialById(s.material).id,
+    material: neptune ? 'generic_pla_175' : materialById(s.material).id,
   };
+  // Only for the Neptune, so a Workhorse request is exactly what an older slicer expects.
+  if (neptune) out.printer = 'neptune3pro';
+  return out;
 }
 
 /** Short summary for the settings header, like Cura's "Fine detail · 20% · Tree · Skirt". */
 export function summarize(settings) {
   const s = { ...CLASS_DEFAULTS, ...settings };
-  const q = qualityById(s.quality);
+  const neptune = s.printer === 'neptune3pro';
+  const q = qualityById(s.quality, s.printer);
   let support = s.support === 'none' ? 'No support' : 'Tree support';
   if (s.support === 'everywhere') support += ' everywhere';
   if (s.support !== 'none' && s.supportAngle !== CLASS_DEFAULTS.supportAngle) support += ` ${s.supportAngle}°`;
   const adhesion = s.adhesion === 'none' ? 'No skirt' : byId(ADHESION_CHOICES, s.adhesion).label;
   const m = materialById(s.material);
+  if (neptune) return `Neptune · ${q.label} ${q.layerMm.toFixed(2)} mm · ${s.infillDensity}% · ${support} · ${adhesion}`;
   return `${m.suffix ? `${m.label.replace(/ \(.*\)$/, '')} · ` : ''}${q.layerMm.toFixed(2)} mm · ${s.infillDensity}% · ${support} · ${adhesion}`;
 }
 
@@ -336,8 +450,9 @@ export function safeNamePart(text, fallback = 'model', max = LIMITS.maxNameLengt
  * The file name for the SD card. The student's own name for the file if they typed one, else
  * "student-model". Always plain letters, digits and dashes, and it always ends in ".gcode".
  */
-export function gcodeFileName(custom, student, model, material) {
-  const suffix = materialById(material).suffix;
+export function gcodeFileName(custom, student, model, material, printer) {
+  // Neptune files end in -n3pro: 1.75 mm G-code must never go into a 2.85 mm Workhorse by mistake.
+  const suffix = printerById(printer).id === 'neptune3pro' ? 'n3pro' : materialById(material).suffix;
   const withSuffix = (base) => {
     if (!suffix || base.endsWith(`-${suffix}`)) return base;
     return `${base.slice(0, LIMITS.maxFileNameLength - suffix.length - 1).replace(/-$/, '')}-${suffix}`;
@@ -369,6 +484,9 @@ export const DEFAULT_CLASS_CONFIG = Object.freeze({
   usbCopy: true,
   // Which filaments students may pick (MATERIALS ids). PLA only until the teacher adds more.
   materials: Object.freeze(['polylite_pla']),
+  // Which printers students may pick (PRINTERS ids). The Workhorse only, until a teacher ticks the
+  // Neptune 3 Pro (Dalton, 2026-11-28).
+  printers: Object.freeze(['workhorse']),
 });
 
 /** 150 -> "2 h 30 min", 45 -> "45 min". */
@@ -428,20 +546,43 @@ export function validateClassConfig(input) {
   }
   // The class default material must be one students may use.
   if (!materials.includes(defaults.material)) defaults = { ...defaults, material: materials[0] };
-  return errors.length ? { ok: false, errors } : { ok: true, config: { open, defaults, message, maxPrintMinutes, usbCopy, materials } };
+  let printers = [...DEFAULT_CLASS_CONFIG.printers];
+  if (input.printers !== undefined) {
+    const ids = PRINTERS.map((p) => p.id);
+    if (!Array.isArray(input.printers) || !input.printers.length || input.printers.some((p) => !ids.includes(p))) {
+      errors.push('printers: pick at least one of the listed printers');
+    } else printers = ids.filter((id) => input.printers.includes(id));
+  }
+  // The class default printer must be one students may use (and its layer height that printer's).
+  if (!printers.includes(defaults.printer)) defaults = { ...defaults, printer: printers[0], quality: defaultQualityFor(printers[0]) };
+  return errors.length ? { ok: false, errors } : { ok: true, config: { open, defaults, message, maxPrintMinutes, usbCopy, materials, printers } };
 }
 
 /** Student settings checked against the class setup: locked settings must equal the teacher's. */
 export function checkAgainstClass(settings, config) {
-  const locked = SETTINGS.filter((d) => !config.open[d.id] && settings[d.id] !== config.defaults[d.id]).map((d) => d.label);
-  if (!(config.materials ?? DEFAULT_CLASS_CONFIG.materials).includes(settings.material ?? CLASS_DEFAULTS.material)) locked.push('Material');
+  const printer = settings.printer ?? CLASS_DEFAULTS.printer;
+  const locked = SETTINGS.filter((d) => !config.open[d.id] && settings[d.id] !== lockedValue(d.id, config, printer)).map((d) => d.label);
+  // The material list is the Workhorse's filaments; the Neptune always prints Generic PLA 1.75.
+  if (printer === 'workhorse' && !(config.materials ?? DEFAULT_CLASS_CONFIG.materials).includes(settings.material ?? CLASS_DEFAULTS.material)) locked.push('Material');
+  if (!(config.printers ?? DEFAULT_CLASS_CONFIG.printers).includes(printer)) locked.push('Printer');
   return locked;
+}
+
+/** The value a locked setting must have. A locked layer height on a printer other than the class
+ * default's means that printer's own default layer height. */
+function lockedValue(id, config, printer) {
+  if (id === 'quality' && printer !== (config.defaults.printer ?? CLASS_DEFAULTS.printer)) return defaultQualityFor(printer);
+  return config.defaults[id];
 }
 
 /** A student's saved settings, with every locked setting put back to the teacher's value. */
 export function applyClassLocks(settings, config) {
   const out = { ...config.defaults, ...settings };
-  for (const d of SETTINGS) if (!config.open[d.id]) out[d.id] = config.defaults[d.id];
+  const printers = config.printers ?? DEFAULT_CLASS_CONFIG.printers;
+  if (!printers.includes(out.printer)) out.printer = printers.includes(config.defaults.printer) ? config.defaults.printer : printers[0];
+  out.printer ??= CLASS_DEFAULTS.printer;
+  out.quality = qualityById(out.quality, out.printer).id;
+  for (const d of SETTINGS) if (!config.open[d.id]) out[d.id] = lockedValue(d.id, config, out.printer);
   const allowed = config.materials ?? DEFAULT_CLASS_CONFIG.materials;
   if (!allowed.includes(out.material)) out.material = allowed.includes(config.defaults.material) ? config.defaults.material : allowed[0];
   return out;

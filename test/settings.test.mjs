@@ -5,14 +5,14 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import {
   CLASS_DEFAULTS, DEFAULT_CLASS_CONFIG, INFILL_PATTERNS, MATERIALS, PRINTER, SETTINGS, TREE_SUPPORT_INFILL, applyClassLocks, checkAgainstClass, lockedRows,
-  SIMPLE_QUALITIES, gcodeFileName, safeNamePart, summarize, toCuraOverrides, validateClassConfig, validateSettings,
+  SIMPLE_QUALITIES, gcodeFileName, qualityById, safeNamePart, summarize, toCuraOverrides, validateClassConfig, validateSettings,
 } from '../shared/settings.js';
 import { MAX_PHRASE, MIN_PHRASE, PHRASE_COUNT, PHRASE_WORDS, generatePhrase, normalizePhrase, validateOpenRequest } from '../shared/slicing.js';
 import { checkPlateSTL } from '../src/worker.js';
 
 test('class defaults: the school profile current_lulzbot_9_18, but Standard layers (0.25 mm)', () => {
   assert.deepEqual({ ...CLASS_DEFAULTS }, {
-    material: 'polylite_pla', quality: 'standard', infillDensity: 20, infillPattern: 'grid', walls: 2, support: 'buildplate', supportAngle: 60, adhesion: 'skirt',
+    printer: 'workhorse', material: 'polylite_pla', quality: 'standard', infillDensity: 20, infillPattern: 'grid', walls: 2, support: 'buildplate', supportAngle: 60, adhesion: 'skirt',
   });
   assert.equal(CLASS_DEFAULTS.supportAngle, PRINTER.supportAngleDeg);
   assert.equal(validateSettings(CLASS_DEFAULTS).ok, true);
@@ -225,7 +225,7 @@ test('class setup: locked settings must match the teacher, open ones may differ'
 });
 
 test('Recommended shows Fast and Standard; Fine detail is in Custom only', () => {
-  assert.deepEqual(SIMPLE_QUALITIES, ['high_speed', 'standard']);
+  assert.deepEqual(SIMPLE_QUALITIES.filter((id) => qualityById(id).printer === undefined), ['high_speed', 'standard']);
   assert.equal('layer_height' in toCuraOverrides({ quality: 'standard' }), false);
 });
 

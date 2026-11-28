@@ -15,7 +15,7 @@
 // secret) or the old shared TEACHER_KEY secret. Nothing set up = no teacher access.
 
 import {
-  DEFAULT_CLASS_CONFIG, LIMITS, PRINTER, checkAgainstClass, formatMinutes, gcodeFileName, safeNamePart, summarize,
+  DEFAULT_CLASS_CONFIG, LIMITS, PRINTER, checkAgainstClass, printerById, formatMinutes, gcodeFileName, safeNamePart, summarize,
   toCuraOverrides, validateClassConfig, validateSettings,
 } from '../shared/settings.js';
 import { armAgainstClass, armIsUsed, toArmOverrides, validateArm } from '../shared/arm.js';
@@ -330,7 +330,7 @@ async function handleTeacher(request, env, url, ctx) {
  * triangle count, every number is real, and every corner is inside the printer. The page checks
  * all of this too; the server does not trust it.
  */
-export function checkPlateSTL(buf) {
+export function checkPlateSTL(buf, printer = PRINTER) {
   if (buf.byteLength < 84 + 50) return { ok: false, message: 'The model file is empty.' };
   const view = new DataView(buf);
   const count = view.getUint32(80, true);
@@ -348,10 +348,10 @@ export function checkPlateSTL(buf) {
       }
     }
   }
-  const m = PRINTER.edgeMarginMm - 0.01; // the page places to the margin; allow float rounding
+  const m = printer.edgeMarginMm - 0.01; // the page places to the margin; allow float rounding
   const tol = 0.01;
-  const inside = min[0] >= m && min[1] >= m && max[0] <= PRINTER.bed.x - m && max[1] <= PRINTER.bed.y - m
-    && min[2] >= -tol && max[2] <= PRINTER.bed.z + tol;
+  const inside = min[0] >= m && min[1] >= m && max[0] <= printer.bed.x - m && max[1] <= printer.bed.y - m
+    && min[2] >= -tol && max[2] <= printer.bed.z + tol;
   if (!inside) return { ok: false, message: 'Part of the model is outside the printer. Move it back onto the bed.' };
   if (min[2] > 0.05) return { ok: false, message: 'The model is floating above the bed. Reload the page and try again.' };
   const size = [0, 1, 2].map((a) => Math.round((max[a] - min[a]) * 10) / 10);
@@ -450,6 +450,11 @@ async function handleSlice(request, env) {
   }
   const arm = validateArm(armInput);
   if (!arm.ok) return refuse(400, 'Those extra settings are not allowed. Reload the page and try again.', { details: arm.errors });
+  const printer = printerById(checked.settings.printer);
+  // The ARM tab and colour pauses are written and tested for the Workhorse only.
+  if (armIsUsed(arm.arm) && !printer.arm) {
+    return refuse(400, `The extra settings and colour pauses are for the Workhorse only. Set them back to "Profile default" for the ${printer.short}.`);
+  }
   if (armIsUsed(arm.arm)) {
     const refused = await armKeyRefusal(request, env);
     if (refused) return refused;
@@ -463,10 +468,10 @@ async function handleSlice(request, env) {
   if (!model || typeof model === 'string') return refuse(400, 'No model was sent.');
   if (model.size > LIMITS.maxUploadBytes) return refuse(413, `That plate is too big (the most is ${LIMITS.maxUploadBytes / 1048576} MB).`);
   const stlBytes = await model.arrayBuffer();
-  const stl = checkPlateSTL(stlBytes);
+  const stl = checkPlateSTL(stlBytes, printer);
   if (!stl.ok) return refuse(400, stl.message);
 
-  const fileName = gcodeFileName(form.get('fileName'), form.get('name'), form.get('modelName'), checked.settings.material);
+  const fileName = gcodeFileName(form.get('fileName'), form.get('name'), form.get('modelName'), checked.settings.material, checked.settings.printer);
 
   // The slicer (container/), if this deployment has one (see slicerSender).
   const send = slicerSender(env);

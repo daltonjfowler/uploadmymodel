@@ -4,7 +4,7 @@
 
 import './style.css';
 import {
-  CLASS_DEFAULTS, DEFAULT_CLASS_CONFIG, MATERIALS, MAX_CLASS_MESSAGE, PRINT_LIMITS, SETTINGS, formatMinutes, summarize,
+  CLASS_DEFAULTS, DEFAULT_CLASS_CONFIG, MATERIALS, MAX_CLASS_MESSAGE, PRINT_LIMITS, SETTINGS, formatMinutes, qualitiesFor, summarize,
 } from '../../shared/settings.js';
 import { $, el } from './dom.js';
 import { initThemeButton } from './theme.js';
@@ -87,7 +87,8 @@ function control(def) {
       const v = def.min + i * def.step;
       return { id: v, label: `${v}${def.unit}` };
     })
-    : def.options;
+    // Class defaults are for the Workhorse: the Neptune's layer heights start at its Everyday profile.
+    : def.id === 'quality' ? qualitiesFor('workhorse').map((q) => ({ id: q.id, label: `${q.layerMm.toFixed(2)} mm · ${q.label}` })) : def.options;
   for (const opt of options) {
     const o = el('option', { value: String(opt.id) }, opt.id === CLASS_DEFAULTS[def.id] ? `${opt.label} (school)` : opt.label);
     if (opt.id === value) o.selected = true;
@@ -136,6 +137,7 @@ function renderRows() {
     max.append(o);
   }
   $('#usbCopy').checked = config.usbCopy !== false;
+  $('#printerNeptune').checked = (config.printers ?? DEFAULT_CLASS_CONFIG.printers).includes('neptune3pro');
   const allowed = config.materials ?? DEFAULT_CLASS_CONFIG.materials;
   $('#materials').innerHTML = '';
   for (const m of MATERIALS) {
@@ -159,6 +161,11 @@ function renderRows() {
 
 $('#usbCopy').addEventListener('change', () => {
   config.usbCopy = $('#usbCopy').checked;
+});
+
+// The Workhorse is always allowed; this adds Dalton's Elegoo Neptune 3 Pro (2026-11-28).
+$('#printerNeptune').addEventListener('change', () => {
+  config.printers = $('#printerNeptune').checked ? ['workhorse', 'neptune3pro'] : ['workhorse'];
 });
 
 $('#maxPrint').addEventListener('change', () => {

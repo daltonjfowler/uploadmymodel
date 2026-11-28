@@ -3,8 +3,8 @@
 // teacher's locked settings greyed out). Both tabs edit the same settings object.
 
 import {
-  ADHESION_CHOICES, DEFAULT_CLASS_CONFIG, INFILL_PATTERNS, MATERIALS, WALL_CHOICES, materialById, QUALITIES, SECTIONS, SETTINGS, SIMPLE_ADHESION, SIMPLE_QUALITIES, lockedRows,
-  SUPPORT_CHOICES, TREE_SUPPORT_INFILL, applyClassLocks, isClassDefault, qualityById, summarize,
+  ADHESION_CHOICES, DEFAULT_CLASS_CONFIG, INFILL_PATTERNS, MATERIALS, PRINTERS, materialById, SECTIONS, SETTINGS, SIMPLE_ADHESION, SIMPLE_QUALITIES, lockedRows,
+  SUPPORT_CHOICES, TREE_SUPPORT_INFILL, applyClassLocks, defaultQualityFor, isClassDefault, printerById, qualitiesFor, qualityById, summarize, wallChoicesFor,
   validateClassConfig, validateSettings,
 } from '../../shared/settings.js';
 import {
@@ -94,7 +94,7 @@ export class SettingsPanel extends EventTarget {
     this.mode = ['custom', 'arm'].includes(mode) ? mode : 'recommended';
     if (this.mode === 'arm' && !this.armKey) this.mode = 'custom';
     this.open = load(STORE_OPEN, true) !== false;
-    this.openSections = new Set(['pauses', 'material', 'quality', 'infill', 'support']);
+    this.openSections = new Set(['pauses', 'printer', 'material', 'quality', 'infill', 'support']);
     this.overhangs = 0; // mm² of red faces on the plate, from the viewer
     this.hasModels = false;
     this.render();
@@ -116,7 +116,52 @@ export class SettingsPanel extends EventTarget {
   /** The third tab's part of a slice, or null when it is locked or changes nothing. */
   get armValue() {
     const arm = this.armActive;
+    if (!this.printer.arm) return null; // the ARM tab is for the Workhorse only
     return this.armKey && armIsUsed(arm) ? arm : null;
+  }
+
+  /** The printer the student is slicing for (shared/settings.js PRINTERS). */
+  get printer() {
+    return printerById(this.settings.printer);
+  }
+
+  /** The printers the teacher allows (class setup `printers`). */
+  allowedPrinters() {
+    const ids = this.config.printers ?? DEFAULT_CLASS_CONFIG.printers;
+    return PRINTERS.filter((p) => ids.includes(p.id));
+  }
+
+  /** Switch printer: its own layer heights, so a layer height of the other printer becomes this one's default. */
+  setPrinter(id) {
+    if (this.settings.printer === id) return;
+    const quality = qualityById(this.settings.quality, id).id === this.settings.quality ? this.settings.quality : defaultQualityFor(id);
+    this.settings = { ...this.settings, printer: id, quality };
+    for (const [k, v] of Object.entries({ printer: id, quality })) {
+      if (v === this.config.defaults[k]) delete this.mine[k];
+      else this.mine[k] = v;
+    }
+    save(STORE_SETTINGS, this.mine);
+    this.render();
+    this.dispatchEvent(new Event('change'));
+  }
+
+  printerPicker() {
+    const seg = el('div', { class: 'seg material printer', role: 'radiogroup', 'aria-label': 'Printer' });
+    for (const p of this.allowedPrinters()) {
+      const on = this.settings.printer === p.id;
+      const b = el('button', { type: 'button', role: 'radio', 'aria-checked': String(on), class: on ? 'on' : '' }, p.short);
+      b.addEventListener('click', () => this.setPrinter(p.id));
+      this.hintOn(b, p.name, `${p.toolHead}, ${p.filamentMm} mm filament, bed ${p.bed.x} × ${p.bed.y} mm.\n\nSlice for the printer you will print on: a file for one printer must never go into the other.`);
+      seg.append(b);
+    }
+    return seg;
+  }
+
+  /** A choice setting's options for the chosen printer (layer heights and wall widths differ). */
+  optionsFor(def) {
+    if (def.id === 'quality') return qualitiesFor(this.settings.printer).map((q) => ({ id: q.id, label: `${q.layerMm.toFixed(2)} mm · ${q.label}`, blurb: q.blurb }));
+    if (def.id === 'walls') return wallChoicesFor(this.settings.printer);
+    return def.options;
   }
 
   setArm(next) {
@@ -266,7 +311,9 @@ export class SettingsPanel extends EventTarget {
     }
     if (this.mode === 'recommended') this.renderRecommended(body);
     else if (this.mode === 'arm-lock') this.renderArmLock(body);
-    else if (this.mode === 'arm') this.renderArm(body);
+    else if (this.mode === 'arm' && !this.printer.arm) {
+      body.append(el('p', { class: 'note arm-intro' }, `These extra settings are for the Workhorse only. The ${this.printer.short} uses everything in Recommended and Custom.`));
+    } else if (this.mode === 'arm') this.renderArm(body);
     else this.renderCustom(body);
     this.root.append(body);
 
@@ -303,9 +350,14 @@ export class SettingsPanel extends EventTarget {
 
   renderRecommended(body) {
     const s = this.settings;
-    const q = qualityById(s.quality);
+    const q = qualityById(s.quality, s.printer);
 
-    if (this.allowedMaterials().length > 1) {
+    if (this.allowedPrinters().length > 1) {
+      const pr = this.block(body, 'Printer', { label: 'Printer', help: 'The printer you will print on. Each printer gets its own G-code.' });
+      pr.append(this.printerPicker(), el('p', { class: 'note' }, `${this.printer.name} · ${this.printer.toolHead} · ${this.printer.filamentMm} mm ${this.printer.material}`));
+    }
+
+    if (this.printer.id === 'workhorse' && this.allowedMaterials().length > 1) {
       const mat = this.block(body, 'Material', { label: 'Material', help: 'The plastic your print is made of. Pick the one that is loaded in the printer.' });
       mat.append(this.materialPicker(), el('p', { class: 'note' }, materialById(s.material).blurb));
     }
@@ -315,7 +367,7 @@ export class SettingsPanel extends EventTarget {
     const quality = this.block(body, 'Print quality', defOf('quality'));
     if (this.isLocked('quality')) quality.append(this.lockedLine('quality'));
     const seg = el('div', { class: 'seg quality' });
-    for (const opt of QUALITIES.filter((o) => SIMPLE_QUALITIES.includes(o.id) || o.id === s.quality)) {
+    for (const opt of qualitiesFor(s.printer).filter((o) => SIMPLE_QUALITIES.includes(o.id) || o.id === s.quality)) {
       const b = el('button', { type: 'button', class: s.quality === opt.id ? 'on' : '' });
       b.innerHTML = `<strong>${esc(opt.label)}</strong><small>${opt.layerMm.toFixed(2)} mm</small>`;
       b.addEventListener('click', () => this.set('quality', opt.id));
@@ -358,9 +410,9 @@ export class SettingsPanel extends EventTarget {
   renderCustom(body, arm = false) {
     const s = this.settings;
     const active = arm ? activeArm(this.armActive, s) : {};
-    const sections = arm
+    const sections = (arm
       ? [...ARM_SECTIONS.filter((x) => x.first), ...SECTIONS, ...ARM_SECTIONS.filter((x) => !x.first)]
-      : SECTIONS;
+      : SECTIONS).filter((x) => x.id !== 'printer' || this.allowedPrinters().length > 1);
     for (const sec of sections) {
       const open = this.openSections.has(sec.id);
       const wrap = el('section', { class: `cat ${open ? 'open' : ''}` });
@@ -510,7 +562,14 @@ export class SettingsPanel extends EventTarget {
   }
 
   extraRows(section, rows, s) {
-    if (section === 'material') {
+    if (section === 'printer') {
+      const row = el('div', { class: 'row wide' });
+      row.append(el('span', { class: 'row-label' }, 'Printer'), this.printerPicker());
+      rows.append(row, el('p', { class: 'note' }, `${this.printer.name} · ${this.printer.toolHead} · bed ${this.printer.bed.x} × ${this.printer.bed.y} × ${this.printer.bed.z} mm`));
+    }
+    if (section === 'material' && this.printer.id !== 'workhorse') {
+      rows.append(this.infoRow('Filament', `${this.printer.material}, ${this.printer.filamentMm} mm`, `The ${this.printer.short} prints Generic PLA 1.75 mm.`, true));
+    } else if (section === 'material') {
       const m = materialById(s.material);
       if (this.allowedMaterials().length > 1) {
         const row = el('div', { class: 'row wide' });
@@ -523,9 +582,10 @@ export class SettingsPanel extends EventTarget {
     if (section === 'quality' && this.mode === 'arm') {
       if (this.armActive.settings.layerHeight) rows.append(this.customLayerRow());
     } else if (section === 'quality') {
-      const q = qualityById(s.quality);
+      const q = qualityById(s.quality, s.printer);
       rows.append(this.infoRow('First layer height', `${q.firstLayerMm.toFixed(2)} mm`, 'The first layer is thicker so it sticks to the bed. Comes with the layer height you pick.'));
-      rows.append(this.infoRow('Top/bottom thickness', `${q.topBottomMm.toFixed(2)} mm`, 'How thick the solid top and bottom skins are. Comes with the layer height you pick.'));
+      if (q.topBottomMm) rows.append(this.infoRow('Top/bottom thickness', `${q.topBottomMm.toFixed(2)} mm`, 'How thick the solid top and bottom skins are. Comes with the layer height you pick.'));
+      else rows.append(this.infoRow('Profile', q.curaName, `Your own Cura profile for the ${this.printer.short}: speeds, cooling and the rest come from it.`, true));
     }
     if (section === 'support') {
       rows.append(this.infoRow('Support structure', 'Tree', 'Tree supports grow like branches and touch your model only in small spots, so they snap off cleanly.', true));
@@ -608,19 +668,20 @@ export class SettingsPanel extends EventTarget {
     } else if (def.id === 'quality' && arm) {
       row.append(this.qualitySelect(def));
     } else {
+      const options = this.optionsFor(def);
       const select = el('select', { 'aria-label': def.label });
-      for (const opt of def.options) {
+      for (const opt of options) {
         const o = el('option', { value: String(opt.id) }, opt.label);
         if (opt.id === value) o.selected = true;
         select.append(o);
       }
       select.addEventListener('change', () => {
-        const opt = def.options.find((o) => String(o.id) === select.value);
+        const opt = options.find((o) => String(o.id) === select.value);
         if (opt) this.set(def.id, opt.id);
       });
       row.append(select);
     }
-    const current = def.options?.find((o) => o.id === value);
+    const current = this.optionsFor(def)?.find((o) => o.id === value);
     this.hintOn(row, def.label, def.help + (current?.blurb ? `\n\n${current.label}: ${current.blurb}` : ''));
     return row;
   }
@@ -630,7 +691,7 @@ export class SettingsPanel extends EventTarget {
   qualitySelect(def) {
     const custom = this.arm.settings.layerHeight;
     const select = el('select', { 'aria-label': def.label });
-    for (const o of def.options) {
+    for (const o of this.optionsFor(def)) {
       const opt = el('option', { value: o.id }, o.label);
       if (!custom && o.id === this.settings.quality) opt.selected = true;
       select.append(opt);
@@ -682,7 +743,7 @@ export class SettingsPanel extends EventTarget {
 
   wallsSelect(def) {
     const more = ARM_SETTINGS.find((d) => d.id === 'moreWalls').options.filter((o) => o.value !== null);
-    const choices = [...WALL_CHOICES.map((w) => ({ id: String(w.id), label: w.label, base: w.id })), ...more.map((o) => ({ id: o.id, label: o.label, extra: o.id }))]
+    const choices = [...wallChoicesFor(this.settings.printer).map((w) => ({ id: String(w.id), label: w.label, base: w.id })), ...more.map((o) => ({ id: o.id, label: o.label, extra: o.id }))]
       .sort((a, b) => Number(a.id) - Number(b.id));
     const current = this.arm.settings.moreWalls ?? String(this.settings.walls);
     const select = el('select', { 'aria-label': def.label });

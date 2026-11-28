@@ -444,6 +444,25 @@ export class Viewer extends EventTarget {
     this.scene.add(this.bedGroup);
   }
 
+  /**
+   * Switch to another printer (shared/settings.js PRINTERS): a new bed and build volume. Models keep
+   * their place (the bed is centred on 0,0 for every printer); one that no longer fits turns red like
+   * any model off the bed. Not an Undo step: the printer is a setting, not a plate change.
+   */
+  setPrinter(printer) {
+    if (!printer || printer === this.printer) return;
+    this.printer = printer;
+    this.scene.remove(this.bedGroup);
+    this.bedGroup.traverse((o) => {
+      o.geometry?.dispose();
+      o.material?.dispose?.(); // buildBed() makes all of them new
+    });
+    this.frontTexture?.dispose();
+    this.buildBed();
+    this.setTheme(this.themeName);
+    this.changed();
+  }
+
   setTheme(name) {
     this.themeName = name === 'dark' ? 'dark' : 'light';
     const t = THEMES[this.themeName];

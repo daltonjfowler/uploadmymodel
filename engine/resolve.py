@@ -50,12 +50,13 @@ def find_def(def_id):
     raise FileNotFoundError(def_id)
 
 
-def load_definition(def_id):
+def load_definition(def_id, finder=None):
     """Merge a definition chain into {key: {property: value}} plus metadata."""
+    finder = finder or find_def
     chain = []
     cur = def_id
     while cur:
-        with open(find_def(cur), encoding="utf-8") as fh:
+        with open(finder(cur), encoding="utf-8") as fh:
             d = json.load(fh)
         chain.append(d)
         cur = d.get("inherits")
@@ -310,6 +311,132 @@ def resolve(quality="high_detail", gl_user=None, ex_user=None, material_id="poly
     e_values = {k: to_engine(estack.value(k)) for k in sorted(e_keys)}
     e_values["material_guid"] = mat_meta["GUID"]
 
+    return {"global": g_values, "extruder0": e_values, "material": mat_meta}
+
+
+# ---- Elegoo Neptune 3 Pro: Cura 5.12 ------------------------------------------------------------
+# Dalton's home printer (2026-11-28). Sliced by CuraEngine 5.12 with UltiMaker Cura 5.12.0's own
+# files (res512/, see SOURCE.md there) and Dalton's own Cura profiles (profiles/neptune/, copied from
+# his Cura 5.12 settings folder). Same stack as Cura 5.12: user > quality_changes > intent (empty) >
+# quality > material > variant > definition_changes > definition. Everything is in the repo: no
+# installed Cura is read.
+RES512 = os.path.join(HERE, "res512")
+NEPTUNE_PROFILES_DIR = os.environ.get("NEPTUNE_PROFILES", os.path.join(HERE, "..", "profiles", "neptune"))
+NEPTUNE_MACHINE = "elegoo_neptune_3pro"
+# Profile id (what the Worker sends) -> (Dalton's quality_changes name, Cura quality_type file layer
+# or None). qq_fowler is "not_supported" in his Cura: no quality layer at all (checked against his
+# Makeup Organizer G-code: first layer 0.3 mm = fdmprinter's default, not a quality file's).
+NEPTUNE_PROFILES = {
+    "neptune_minis": ("fowler_minis_v1", "0.10"),
+    "neptune_everyday": ("qq_fowler", None),
+    "neptune_parts": ("fowler_parts_v1", "0.15"),
+}
+# Cura 5.12 XmlMaterialProfile.__material_settings_setting_map (only keys our material file has
+# matter, but keep the whole list so a new file cannot slip a key past us).
+MATERIAL_MAP_512 = {
+    "print temperature": "default_material_print_temperature",
+    "heated bed temperature": "default_material_bed_temperature",
+    "standby temperature": "material_standby_temperature",
+    "print cooling": "cool_fan_speed",
+    "retraction amount": "retraction_amount",
+    "retraction speed": "retraction_speed",
+    "adhesion tendency": "material_adhesion_tendency",
+    "surface energy": "material_surface_energy",
+    "build volume temperature": "build_volume_temperature",
+}
+
+
+def find_def_512(def_id):
+    for sub in ("definitions", "extruders"):
+        path = os.path.join(RES512, sub, def_id + ".def.json")
+        if os.path.exists(path):
+            return path
+    raise FileNotFoundError(def_id)
+
+
+def read_material_512(path, machine):
+    ns = {"m": "http://www.ultimaker.com/material"}
+    root = ET.parse(path).getroot()
+    out = {"material_diameter": root.find("m:properties/m:diameter", ns).text}
+    settings = root.find("m:settings", ns)
+    for s in settings.findall("m:setting", ns):
+        if s.get("key") in MATERIAL_MAP_512:
+            out[MATERIAL_MAP_512[s.get("key")]] = s.text
+    for mach in settings.findall("m:machine", ns):
+        if machine in [mi.get("product") for mi in mach.findall("m:machine_identifier", ns)]:
+            for s in mach.findall("m:setting", ns):
+                if s.get("key") in MATERIAL_MAP_512:
+                    out[MATERIAL_MAP_512[s.get("key")]] = s.text
+    guid = root.find("m:metadata/m:GUID", ns).text
+    brand = root.find("m:metadata/m:name/m:brand", ns).text
+    material = root.find("m:metadata/m:name/m:material", ns).text
+    # Cura 5 puts these three metadata entries in the material container as values too.
+    out.update({"material_guid": guid, "material_type": material, "material_brand": brand})
+    meta = {
+        "brand": brand,
+        "material": material,
+        # No <label> in the file: Cura 5's XmlMaterialProfile._profile_name gives the material alone
+        # when the colour is "Generic".
+        "name": getattr(root.find("m:metadata/m:name/m:label", ns), "text", None) or material,
+        "GUID": guid,
+        "density": float(root.find("m:properties/m:density", ns).text),
+    }
+    return out, meta
+
+
+def resolve_neptune(profile="neptune_everyday", gl_user=None, ex_user=None):
+    """Every final setting value for one Neptune 3 Pro slice (Cura 5.12), same shape as resolve()."""
+    gl_user, ex_user = dict(gl_user or {}), dict(ex_user or {})
+    qc_name, layer = NEPTUNE_PROFILES[profile]
+    gprops, gmeta = load_definition(NEPTUNE_MACHINE, find_def_512)
+    ext_id = gmeta["machine_extruder_trains"]["0"]
+    eprops, _ = load_definition(ext_id, find_def_512)
+
+    g_qc = read_cfg(os.path.join(NEPTUNE_PROFILES_DIR, f"{qc_name}_global.inst.cfg"))
+    e_qc = read_cfg(os.path.join(NEPTUNE_PROFILES_DIR, f"{qc_name}_extruder.inst.cfg"))
+    g_quality = read_cfg(os.path.join(RES512, "quality", f"elegoo_layer_{layer}.inst.cfg")) if layer else {}
+    e_quality = read_cfg(os.path.join(RES512, "quality", "pla", f"elegoo_pla_nozzle_0.40_layer_{layer}.inst.cfg")) if layer else {}
+    material, mat_meta = read_material_512(os.path.join(RES512, "materials", "generic_pla_175.xml.fdm_material"), NEPTUNE_MACHINE)
+    variant = read_cfg(os.path.join(RES512, "variants", "elegoo_neptune_3pro_0.40.inst.cfg"))
+    g_defchanges = {"extruders_enabled_count": "1"}  # Dalton's machine settings file
+
+    def typed(d, props_a, props_b=None):
+        out = {}
+        for k, v in d.items():
+            t = (props_a.get(k) or (props_b or {}).get(k) or {}).get("type")
+            out[k] = parse_literal(v, t)
+        return out
+
+    gstack = Stack("global", [typed(gl_user, gprops), typed(g_qc, gprops), {}, typed(g_quality, gprops), {}, {},
+                              typed(g_defchanges, gprops)], gprops)
+    estack = Stack("extruder0", [typed(ex_user, eprops, gprops), typed(e_qc, eprops, gprops), {},
+                                 typed(e_quality, eprops, gprops), typed(material, eprops, gprops),
+                                 typed(variant, eprops, gprops), {}],
+                   eprops, next_stack=gstack)
+    FUNCS.update({
+        "extruderValue": lambda nr, key: estack.raw(key),
+        "extruderValues": lambda key: [estack.raw(key)],
+        "resolveOrValue": lambda key: gstack.value(key),
+        "defaultExtruderPosition": lambda: "0",
+        "anyExtruderWithMaterial": lambda key: 0,
+        "anyExtruderNrWithOrDefault": lambda key: 0,
+        "valueFromContainer": lambda i: None,
+        "extruderValueFromContainer": lambda nr, key, i: None,
+    })
+
+    def to_engine(v):
+        if isinstance(v, bool):
+            return "True" if v else "False"
+        if isinstance(v, (list, dict)):
+            return str(v)
+        return str(v) if v is not None else "None"
+
+    g_values = {k: to_engine(gstack.value(k)) for k in keys_of(gprops)}
+    e_keys = [k for k in set(keys_of(gprops)) | set(keys_of(eprops))
+              if (eprops.get(k, {}).get("settable_per_extruder", True) is not False
+                  and gprops.get(k, {}).get("settable_per_extruder", True) is not False)]
+    e_values = {k: to_engine(estack.value(k)) for k in sorted(e_keys)}
+    e_values["material_guid"] = mat_meta["GUID"]
     return {"global": g_values, "extruder0": e_values, "material": mat_meta}
 
 

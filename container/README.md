@@ -11,6 +11,16 @@ steps. Locally, `SLICER_URL` in `.dev.vars` still points the Worker at the Docke
 Deploying it as a Cloudflare Container costs container time from the allowance shared with
 uploadmycode and uploadmylaser, so that is Dalton's call (see "Before going live").
 
+**Second engine (2026-11-28): CuraEngine 5.12.0** for Dalton's Elegoo Neptune 3 Pro, from the
+official UltiMaker Cura 5.12.0 Linux AppImage (SHA-256 checked). Only the engine and the libraries
+next to it; the Neptune's setting files are in the repo (`engine/res512/`, `profiles/neptune/`). Its
+binary asks for a relative loader path, so `run-engine-512.sh` starts it through the system loader.
+The base image moved to Debian 13 (trixie) for it; the 4.13.2 engine gives the same answers there
+(the build still checks `resolved_hd_4132.json`). `/health` also reports `engine_neptune`. A request
+with `"printer": "neptune3pro"` gets the Neptune's bed (235 x 235 x 280), its profiles as
+`quality_type` (`neptune_everyday`, `neptune_parts`, `neptune_minis`), Generic PLA 1.75, and no ARM keys
+or pauses. The makeup organizer (11 h 45 min print) slices in about 2 s.
+
 ## Build and run (from the repo root)
 
 ```sh

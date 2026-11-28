@@ -3,7 +3,7 @@
 // (STL/OBJ/3MF), shared/settings.js (what may be changed; the Worker checks the same list).
 
 import './style.css';
-import { LIMITS, PRINTER, formatMinutes, gcodeFileName, materialById, summarize } from '../../shared/settings.js';
+import { LIMITS, PRINTER, formatMinutes, gcodeFileName, materialById, printerById, summarize } from '../../shared/settings.js';
 import { Vector3 } from 'three';
 import { $, confirmDialog, el, esc, fmt } from './dom.js';
 import { LINE_TYPES, filamentGrams, formatDuration, parseGcode } from './gcode.js';
@@ -83,6 +83,8 @@ function clockTime(ms) {
 
 const viewer = new Viewer($('#viewport'), PRINTER);
 const panel = new SettingsPanel($('#settings'), $('#hint'));
+// The bed of the printer the student slices for (the Neptune 3 Pro only when the teacher allows it).
+viewer.setPrinter(printerById(panel.value.printer));
 // Browser tests reach the 3D view through this; only with ?debug in the address.
 if (new URLSearchParams(location.search).has('debug')) window.umm = { viewer, panel, servoState: () => servo, cutState: () => cut };
 
@@ -1704,7 +1706,7 @@ function studentName() {
 let customFileName = '';
 
 function fileName() {
-  return gcodeFileName(customFileName, studentName(), viewer.models[0]?.name ?? 'model', panel.value.material);
+  return gcodeFileName(customFileName, studentName(), viewer.models[0]?.name ?? 'model', panel.value.material, panel.value.printer);
 }
 
 // What the plate is called: the first model's file name (parts split from one file keep it).
@@ -1714,7 +1716,7 @@ function plateName() {
 }
 
 function defaultFileName() {
-  return gcodeFileName('', studentName(), plateName(), panel.value.material).replace(/\.gcode$/, '');
+  return gcodeFileName('', studentName(), plateName(), panel.value.material, panel.value.printer).replace(/\.gcode$/, '');
 }
 
 function renderAction() {
@@ -1867,7 +1869,8 @@ function renderAction() {
     save.addEventListener('click', () => downloadResult());
     card.append(save);
     card.append(el('p', { class: 'note' }, 'Save it onto the SD card, then eject the card before you pull it out.'));
-    if (panel.config.usbCopy !== false && 'serial' in navigator) card.append(usbBox());
+    // USB copy is written and tested for the Workhorse only.
+    if (panel.config.usbCopy !== false && panel.printer.usbCopy && 'serial' in navigator) card.append(usbBox());
     return;
   } else if (slice.state === 'error') {
     card.append(el('p', { class: 'advice warn' }, slice.message));
@@ -2236,12 +2239,32 @@ function syncSupportAngle(angle = panel.value.supportAngle) {
 panel.addEventListener('preview', (e) => {
   if ('supportAngle' in e.detail) viewer.setSupportAngle(e.detail.supportAngle);
 });
-// The title-bar chip names the filament this file is for.
+// The title-bar chip names the printer and filament this file is for.
 function syncMaterialChip() {
+  const p = panel.printer;
+  const strong = document.querySelector('#printerChip .chip-text strong');
   const small = document.querySelector('#printerChip .chip-text small');
-  if (small) small.textContent = `SE 0.50 mm · ${materialById(panel.value.material).name.replace(/^Polymaker /, '')}`;
+  if (strong) strong.textContent = p.name;
+  const filament = p.id === 'workhorse' ? materialById(panel.value.material).name.replace(/^Polymaker /, '') : `${p.material} ${p.filamentMm} mm`;
+  if (small) small.textContent = `${p.toolHead} · ${filament}`;
+  // The printer dialog: the page's own Workhorse rows, or the Neptune's.
+  const facts = $('#printerFacts');
+  if (facts) {
+    facts.dataset.workhorse ??= facts.innerHTML;
+    if (p.id === 'workhorse') facts.innerHTML = facts.dataset.workhorse;
+    else {
+      facts.innerHTML = '';
+      for (const [k, v] of [['Printer', p.name], ['Tool head', p.toolHead], ['Filament', `${p.filamentMm} mm ${p.material}`],
+        ['Build size', `${p.bed.x} × ${p.bed.y} × ${p.bed.z} mm`], ['File goes by', 'the printer\'s own card (the file name ends in -n3pro)']]) {
+        const tr = el('tr');
+        tr.append(el('td', {}, k), el('td', {}, v));
+        facts.append(tr);
+      }
+    }
+  }
 }
 panel.addEventListener('change', () => {
+  viewer.setPrinter(printerById(panel.value.printer));
   syncSupportAngle();
   syncMaterialChip();
   invalidateSlice();
@@ -2397,7 +2420,7 @@ function renderPreviewCard() {
   card.append(head);
 
   const body = el('div', { class: 'settings-body' });
-  const grams = g.filamentG ?? filamentGrams(g.filamentM);
+  const grams = g.filamentG ?? filamentGrams(g.filamentM, panel.printer.filamentMm);
   const stats = el('dl', { class: 'stats' });
   const stat = (label, value) => stats.append(el('dt', {}, label), el('dd', {}, value));
   stat('Print time', g.timeS ? `${formatDuration(g.timeS)} (Cura's guess)` : 'not in the file');

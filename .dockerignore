@@ -8,3 +8,6 @@
 !container/pause.py
 !container/arm_values.json
 !container/class_defaults.json
+!engine/res512/
+!profiles/neptune/
+!container/run-engine-512.sh

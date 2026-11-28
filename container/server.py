@@ -4,10 +4,11 @@ POST /slice
   body:    binary STL of the whole plate, in printer coordinates (front-left corner = 0,0), exactly
            as the Worker checked it (web/src/viewer.js exportPlateSTL).
   header:  x-cura-settings: JSON from shared/settings.js toCuraOverrides() (already checked by the
-           Worker against the allow-lists and the teacher's locks; checked again here).
+           Worker against the allow-lists and the teacher's locks; checked again here). With
+           "printer": "neptune3pro" it is Dalton's Elegoo Neptune 3 Pro (CuraEngine 5.12, see PRINTERS).
   answer:  200 text/plain G-code, with x-print-time-s, x-filament-m, x-filament-g, x-layers,
            x-engine-seconds, x-attempts. 400 / 413 / 500 JSON {"error": ...} otherwise.
-GET /health -> {"ok": true, "engine": "<version line>"}
+GET /health -> {"ok": true, "engine": "<version line>", "engine_neptune": "<5.12 version line>"}
 
 One slice at a time (a lock): tree supports use one core and ~75 MB, and a queue is kinder to a
 small container than running several at once. Tree supports crash CuraEngine now and then
@@ -45,6 +46,16 @@ MIN_ATTEMPT_S = 10  # less than this left: do not start another attempt
 clock = time.monotonic  # the tests replace it
 
 QUALITY = {"high detail": "high_detail", "standard": "standard", "high speed": "high_speed"}
+# The printers (shared/settings.js PRINTERS). Optional "printer" in the settings JSON: an older
+# Worker sends none, which means the Workhorse. The Elegoo Neptune 3 Pro (Dalton's home printer,
+# 2026-11-28) slices with CuraEngine 5.12 and Dalton's own Cura profiles (engine/resolve.py
+# resolve_neptune): its quality_type is one of those profiles, its material is always Generic PLA
+# 1.75 mm, and it has no ARM extras and no colour pauses (pause.py is written for the Workhorse).
+PRINTERS = {
+    "workhorse": {"bed": (280.0, 280.0, 285.0)},
+    "neptune3pro": {"bed": (235.0, 235.0, 280.0), "engine": os.environ.get("CURA_ENGINE_512", r"C:\Program Files\UltiMaker Cura 5.12.0\CuraEngine.exe")},
+}
+NEPTUNE_MATERIAL = "generic_pla_175"
 # The filaments (shared/settings.js MATERIALS, engine/resolve.py MATERIALS). Optional in the settings
 # JSON: an older Worker sends none, which means PLA.
 MATERIAL_IDS = {"polylite_pla", "polylite_petg", "polyflex_tpu95"}
@@ -84,6 +95,18 @@ _version = re.search(r"Cura_SteamEngine version \S+", _help.stdout + _help.stder
 ENGINE_VERSION = _version.group(0) if _version else "unknown"
 
 
+def _engine_512_version():
+    try:
+        p = subprocess.run([PRINTERS["neptune3pro"]["engine"], "help"], capture_output=True, text=True, timeout=20)
+        v = re.search(r"Cura_SteamEngine version \S+", p.stdout + p.stderr)
+        return v.group(0) if v else "unknown"
+    except (OSError, subprocess.SubprocessError):
+        return "missing"
+
+
+ENGINE_512_VERSION = _engine_512_version()
+
+
 class Refused(Exception):
     def __init__(self, status, message):
         super().__init__(message)
@@ -99,12 +122,17 @@ def check_settings(raw):
     if not isinstance(s, dict):
         raise Refused(400, "settings must be an object")
     expected = set(CHOICES) | set(NUMBERS) | BOOLS | {"quality_type"}
-    material = s.pop("material", "polylite_pla")
-    if material not in MATERIAL_IDS:
+    printer = s.pop("printer", "workhorse")
+    if not isinstance(printer, str) or printer not in PRINTERS:
+        raise Refused(400, "printer")
+    neptune = printer == "neptune3pro"
+    material = s.pop("material", NEPTUNE_MATERIAL if neptune else "polylite_pla")
+    if material not in ({NEPTUNE_MATERIAL} if neptune else MATERIAL_IDS):
         raise Refused(400, "material")
-    if not expected <= set(s) or not set(s) <= expected | set(ARM_VALUES):
-        raise Refused(400, f"settings keys must be {sorted(expected)} plus only these extras: {sorted(ARM_VALUES)}")
-    if s["quality_type"] not in QUALITY:
+    extras = set() if neptune else set(ARM_VALUES)
+    if not expected <= set(s) or not set(s) <= expected | extras:
+        raise Refused(400, f"settings keys must be {sorted(expected)} plus only these extras: {sorted(extras)}")
+    if not isinstance(s["quality_type"], str) or s["quality_type"] not in (resolve.NEPTUNE_PROFILES if neptune else QUALITY):
         raise Refused(400, "quality_type")
     user = {}
     for k, v in s.items():
@@ -121,7 +149,12 @@ def check_settings(raw):
         else:
             raise Refused(400, k)
     user["__material"] = material  # taken out again in resolved(); never reaches the engine
-    return QUALITY[s["quality_type"]], user
+    user["__printer"] = printer  # the same
+    return (s["quality_type"] if neptune else QUALITY[s["quality_type"]]), user
+
+
+def printer_of(user):
+    return PRINTERS[user.get("__printer", "workhorse")]
 
 
 def _in_range(v, lo, hi, step):
@@ -151,22 +184,23 @@ MOVE_LINE = re.compile(rb"^G[01]\b[^;\n]*", re.M)
 AXIS = {axis: re.compile(rb"\b" + axis + rb"(-?\d+(?:\.\d+)?)") for axis in (b"X", b"Y", b"Z")}
 
 
-def outside_build_volume(gcode):
-    """The first move of the layers that leaves 0..280 x 0..280 x 0..285 mm, or None."""
+def outside_build_volume(gcode, bed=(BED_X, BED_Y, 285.0)):
+    """The first move of the layers that leaves the printer's build volume (Workhorse 0..280 x
+    0..280 x 0..285 mm, Neptune 3 Pro 0..235 x 0..235 x 0..280), or None."""
     first = gcode.find(b"\n;LAYER:")
     last = gcode.rfind(b"\n;TIME_ELAPSED:")
     if first < 0 or last < first:
         return None
     for m in MOVE_LINE.finditer(gcode, first, last):
         line = m.group(0)
-        for axis, hi in ((b"X", BED_X), (b"Y", BED_Y), (b"Z", BED_Z)):
+        for axis, hi in zip((b"X", b"Y", b"Z"), bed):
             p = AXIS[axis].search(line)
             if p and not -0.001 <= float(p.group(1)) <= hi + 0.001:
                 return line.decode(errors="replace")
     return None
 
 
-def centred_stl(data):
+def centred_stl(data, bed=(BED_X, BED_Y)):
     """Check the STL and move it from printer coordinates to centred on 0,0: CuraEngine adds the
     machine centre itself (machine_center_is_zero = false), like Cura does for a loaded mesh."""
     if len(data) < 84:
@@ -176,7 +210,7 @@ def centred_stl(data):
         raise Refused(400, "model is not a valid binary STL of an allowed size")
     out = bytearray(data)
     tri = struct.Struct("<12fH")  # normal, 3 corners, attribute: one 50-byte record
-    hx, hy = BED_X / 2, BED_Y / 2
+    hx, hy = bed[0] / 2, bed[1] / 2
     for i, r in enumerate(tri.iter_unpack(memoryview(data)[84:])):
         tri.pack_into(out, 84 + i * 50, r[0], r[1], r[2],
                       r[3] - hx, r[4] - hy, r[5], r[6] - hx, r[7] - hy, r[8], r[9] - hx, r[10] - hy, r[11], r[12])
@@ -194,7 +228,10 @@ def resolved(quality, user):
     if r is None:
         user = dict(user)
         material = user.pop("__material", "polylite_pla")
-        r = resolve.resolve(quality, gl_user=user, ex_user=user, material_id=material)
+        if user.pop("__printer", "workhorse") == "neptune3pro":
+            r = resolve.resolve_neptune(quality, gl_user=user, ex_user=user)
+        else:
+            r = resolve.resolve(quality, gl_user=user, ex_user=user, material_id=material)
         if len(_resolved) > 64:
             _resolved.clear()
         _resolved[key] = r
@@ -221,7 +258,10 @@ def slice_plate(stl, quality, user, timings, model_name=None):
     t = time.time()
     r = resolved(quality, user)
     timings["resolve"] = time.time() - t
-    overrides = {"material_bed_temp_prepend": "False", "material_print_temp_prepend": "False"}
+    engine = printer_of(user).get("engine")  # None: the Workhorse's 4.13.2 (run.ENGINE)
+    # The school start G-code heats the nozzle and bed itself. The Neptune's does not, so there the
+    # engine adds the heat-up lines in front, like Cura 5.12 decides for that start G-code.
+    overrides = {} if engine else {"material_bed_temp_prepend": "False", "material_print_temp_prepend": "False"}
     with tempfile.TemporaryDirectory() as tmp:
         model = os.path.join(tmp, mesh_file_name(model_name))
         out = os.path.join(tmp, "plate.gcode")
@@ -235,7 +275,7 @@ def slice_plate(stl, quality, user, timings, model_name=None):
                 raise Refused(500, "slicing took too long")
             t = time.time()
             try:
-                res = run.slice_file(r, model, out, overrides, workdir=os.path.join(tmp, "flat"), timeout=left)
+                res = run.slice_file(r, model, out, overrides, workdir=os.path.join(tmp, "flat"), timeout=left, engine=engine)
             except subprocess.TimeoutExpired:
                 raise Refused(500, "slicing took too long")
             timings["engine"] = timings.get("engine", 0) + time.time() - t
@@ -266,7 +306,7 @@ class Handler(BaseHTTPRequestHandler):
 
     def do_GET(self):
         if self.path == "/health":
-            self.reply_json(200, {"ok": True, "engine": ENGINE_VERSION})
+            self.reply_json(200, {"ok": True, "engine": ENGINE_VERSION, "engine_neptune": ENGINE_512_VERSION})
         else:
             self.reply_json(404, {"error": "not found"})
 
@@ -284,6 +324,9 @@ class Handler(BaseHTTPRequestHandler):
                 pauses = pause.check_pauses(self.headers.get("x-pauses"))
             except ValueError as e:
                 raise Refused(400, str(e))
+            bed = printer_of(user)["bed"]
+            if pauses and bed != PRINTERS["workhorse"]["bed"]:
+                raise Refused(400, "colour pauses are for the Workhorse only")
             # A place before the upload is read (see MAX_WAITING); none free = busy, nothing read.
             if not admitted.acquire(blocking=False):
                 drain(self.rfile, length)  # in small pieces, never kept: so the caller gets the 503
@@ -291,7 +334,7 @@ class Handler(BaseHTTPRequestHandler):
             try:
                 t0 = time.time()
                 timings = {}
-                stl = centred_stl(self.rfile.read(length))
+                stl = centred_stl(self.rfile.read(length), bed[:2])
                 timings["model"] = time.time() - t0
                 # Whoever holds the lock is done within SLICE_BUDGET_S, so waiting longer means trouble.
                 if not lock.acquire(timeout=SLICE_BUDGET_S):
@@ -305,7 +348,7 @@ class Handler(BaseHTTPRequestHandler):
             finally:
                 admitted.release()
             header = res["header"] or ""
-            bad = outside_build_volume(gcode)
+            bad = outside_build_volume(gcode, bed)
             if bad:
                 print(json.dumps({"message": "outside the build volume", "move": bad[:80]}), flush=True)
                 raise Refused(400, "outside")

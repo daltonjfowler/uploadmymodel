@@ -32,26 +32,56 @@ RUN curl -fsSL -o cura.AppImage "$APPIMAGE_URL" \
     && chmod -R a+rX /out \
     && rm -rf squashfs-root cura.AppImage
 
+# ---- Stage 1b: CuraEngine 5.12.0 for the Elegoo Neptune 3 Pro (Dalton's home printer) -----------
+# From the official UltiMaker Cura 5.12.0 Linux AppImage (the version on Dalton's home PC). Only the
+# engine and the libraries it loads from its own folder; the Neptune's setting files are in the repo
+# (engine/res512, profiles/neptune). Its ELF loader path is relative (lib64/...), so it is started
+# through the system loader by run-engine (below), never directly. The binary is not changed.
+FROM debian:bookworm-slim@sha256:7ff6ba31527b9e336162fa061746c366c4b2032f4d2cff2078bea43f78efe3f8 AS appimage512
+RUN apt-get update && apt-get install -y --no-install-recommends ca-certificates curl \
+    && rm -rf /var/lib/apt/lists/*
+ARG APPIMAGE512_URL=https://github.com/Ultimaker/Cura/releases/download/5.12.0/UltiMaker-Cura-5.12.0-linux-X64.AppImage
+# sha256 published by GitHub for the release asset (335,198,712 bytes), checked 2026-11-28.
+ARG APPIMAGE512_SHA256=d1e3bb834eb5481afbf2b9fea0bab1a3d4d6c980058c0cb6a63b5e2230336802
+WORKDIR /tmp
+RUN curl -fsSL -o cura.AppImage "$APPIMAGE512_URL" \
+    && echo "$APPIMAGE512_SHA256  cura.AppImage" | sha256sum -c - \
+    && chmod +x cura.AppImage && ./cura.AppImage --appimage-extract > /dev/null \
+    && R=squashfs-root && mkdir -p /out512 \
+    && cp $R/CuraEngine $R/libArcus.so $R/libpolyclipping.so.22 $R/libtbb.so.12 $R/libtbbmalloc.so.2 \
+          $R/libtbbmalloc_proxy.so.2 $R/libssl.so.3 $R/libcrypto.so.3 /out512/ \
+    && chmod -R a+rX /out512 \
+    && rm -rf squashfs-root cura.AppImage
+
 # ---- Stage 2: the slicer service ----------------------------------------------------------------
-# Python 3.12.15 on Debian 12 (bookworm).
-FROM python:3.12-slim-bookworm@sha256:6a0e06f5ba0b373d051aabd3fffb9b873f27f9a2a3a14bcbe37dee6f0e3bbc70
+# Python 3.12 on Debian 13 (trixie): CuraEngine 5.12 needs GCC 13+'s libstdc++ (GLIBCXX_3.4.32),
+# which Debian 12 does not have. The 4.13.2 engine runs the same on it (checked by the RUN lines
+# below and container/test-matrix.mjs).
+FROM python:3.12-slim-trixie@sha256:5b5fe805d367f8f5a359ded6ab2652b7f9a206453ee6ee789c0045ba6ec15016
 COPY --from=appimage /out/bin /opt/curaengine
 COPY --from=appimage /out/resources /opt/cura/resources
+COPY --from=appimage512 /out512 /opt/curaengine512
+COPY --chmod=755 container/run-engine-512.sh /opt/curaengine512/run-engine
 # OMP_NUM_THREADS=1: the container has 1 vCPU, but the engine sees the host's cores and starts a
 # thread per core, which fight over it. Benchy with tree supports: 16.0 s instead of 17.3 s, same G-code.
 ENV LD_LIBRARY_PATH=/opt/curaengine \
     CURA_ENGINE=/opt/curaengine/CuraEngine \
     CURA_RESOURCES=/opt/cura/resources \
+    CURA_ENGINE_512=/opt/curaengine512/run-engine \
     RES_OVERLAY= \
     PYTHONUNBUFFERED=1 \
     OMP_NUM_THREADS=1
 # The engine must answer, or the image is broken.
 RUN /opt/curaengine/CuraEngine help 2>&1 | grep -q "Cura_SteamEngine version 4.13.2"
+RUN /opt/curaengine512/run-engine help 2>&1 | grep -q "Cura_SteamEngine version 5.12.0"
 WORKDIR /app
 COPY engine/resolve.py engine/run.py engine/test_resolve.py /app/engine/
 COPY engine/reference /app/engine/reference
+COPY engine/res512 /app/engine/res512
+COPY profiles/neptune /app/profiles/neptune
 COPY container/server.py container/pause.py container/arm_values.json container/class_defaults.json /app/
-# The AppImage's own 4.13.2 files must resolve to exactly the checked reference, or stop here.
+# The AppImage's own 4.13.2 files (and the Neptune's 5.12 files) must resolve to exactly the checked
+# references, or stop here.
 RUN python /app/engine/test_resolve.py
 # A non-root user for the service (the AppImage's folders were root-only; made readable above).
 RUN useradd --system --no-create-home slicer

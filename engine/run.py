@@ -41,10 +41,11 @@ def flat_def(name, values, extruder_id=None):
     return d
 
 
-def slice_file(r, model, out, overrides=None, workdir=None, timeout=None):
+def slice_file(r, model, out, overrides=None, workdir=None, timeout=None, engine=None):
     """Slice `model` (STL) to `out` with resolved settings `r` (resolve.resolve()). Returns
     {"exit", "seconds", "header", "filament_mm3", "grams", "log"}; exit != 0 means the engine failed
-    and `out` is not usable. `workdir` holds the flat definition files (default: flat/ here)."""
+    and `out` is not usable. `workdir` holds the flat definition files (default: flat/ here).
+    `engine`: the CuraEngine binary (default ENGINE; the Neptune 3 Pro uses CuraEngine 5.12)."""
     overrides = overrides or {}
     workdir = workdir or os.path.join(HERE, "flat")
     g, e = dict(r["global"]), dict(r["extruder0"])
@@ -65,7 +66,7 @@ def slice_file(r, model, out, overrides=None, workdir=None, timeout=None):
     # Run next to the model and pass only its file name: the engine writes it into the G-code as
     # ";MESH:<name>" on every layer (Cura writes the model's file name there too, e.g. 3DBenchy.stl).
     model = os.path.abspath(model)
-    cmd = [ENGINE, "slice", "-v", "-j", os.path.abspath(os.path.join(workdir, "flat_machine.def.json")),
+    cmd = [engine or ENGINE, "slice", "-v", "-j", os.path.abspath(os.path.join(workdir, "flat_machine.def.json")),
            "-l", os.path.basename(model), "-o", os.path.abspath(out)]
     env["CURA_ENGINE_SEARCH_PATH"] = os.path.abspath(workdir)
     t = time.time()
@@ -73,7 +74,10 @@ def slice_file(r, model, out, overrides=None, workdir=None, timeout=None):
     dt = time.time() - t
     log = p.stdout + p.stderr
     result = {"exit": p.returncode, "seconds": dt, "log": log, "header": None, "filament_mm3": None, "grams": None}
-    m = re.search(r"Gcode header after slicing:\n(.*?)End of gcode header.", log, re.S)
+    # 4.13: "Gcode header after slicing:\n<header>End of gcode header."; 5.12 logs the header on the
+    # same line as a timestamped "[info] Gcode header after slicing: " and ends it with a blank line.
+    m = (re.search(r"Gcode header after slicing:\n(.*?)End of gcode header.", log, re.S)
+         or re.search(r"Gcode header after slicing: (;FLAVOR:.*?\n)\n", log, re.S))
     f = re.search(r"Filament \(mm\^3\): ([0-9.]+)", log)
     if p.returncode != 0 or not m or not f:
         result["exit"] = p.returncode or -1

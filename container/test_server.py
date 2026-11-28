@@ -10,6 +10,8 @@ import unittest
 # Stand-ins for engine/resolve.py and engine/run.py, loaded before server.py imports them.
 fake_resolve = types.ModuleType("resolve")
 fake_resolve.resolve = lambda quality, gl_user=None, ex_user=None, material_id="polylite_pla": {}
+fake_resolve.resolve_neptune = lambda profile, gl_user=None, ex_user=None: {}
+fake_resolve.NEPTUNE_PROFILES = {"neptune_minis": None, "neptune_everyday": None, "neptune_parts": None}
 fake_run = types.ModuleType("run")
 fake_run.ENGINE = sys.executable  # server.py asks the engine for its version once; any program will do
 sys.modules["resolve"] = fake_resolve
@@ -30,7 +32,7 @@ class FakeEngine:
         server.clock = lambda: self.now
         fake_run.slice_file = self.slice_file
 
-    def slice_file(self, r, model, out, overrides, workdir=None, timeout=None):
+    def slice_file(self, r, model, out, overrides, workdir=None, timeout=None, engine=None):
         i = len(self.timeouts)
         self.timeouts.append(timeout)
         if self.timeout_on == i:
@@ -118,7 +120,7 @@ class Admission(unittest.TestCase):
         self.assertEqual(server.check_settings(self.json.dumps(server.CLASS_DEFAULT_SETTINGS))[0], "standard")
 
     def test_full_means_busy_without_reading_the_upload(self):
-        server.centred_stl = lambda data: self.fail("the upload was read")
+        server.centred_stl = lambda data, *bed: self.fail("the upload was read")
         for _ in range(1 + server.MAX_WAITING):
             self.assertTrue(server.admitted.acquire(blocking=False))
         try:
@@ -130,16 +132,61 @@ class Admission(unittest.TestCase):
     def test_the_place_is_taken_before_the_upload_is_read_and_always_given_back(self):
         seen = []
 
-        def centred(data):
+        def centred(data, *bed):
             # One place taken (this request) while the upload is turned into a model.
             seen.append(server.admitted._value)
-            return self.real_centred(data)
+            return self.real_centred(data, *bed)
 
         server.centred_stl = centred
         for _ in range(2 + server.MAX_WAITING):  # more than the places: each one was given back
             self.assertEqual(self.post(STL)[0], 400)  # an empty model, refused after admission
         self.assertEqual(seen, [server.MAX_WAITING] * (2 + server.MAX_WAITING))
         self.assertEqual(server.admitted._value, 1 + server.MAX_WAITING)
+
+
+class NeptuneSettingsTest(unittest.TestCase):
+    """The Elegoo Neptune 3 Pro (Dalton's home printer): its own profiles, PLA 1.75 only, no extras."""
+
+    def settings(self, **change):
+        import json
+        s = dict(server.CLASS_DEFAULT_SETTINGS, printer="neptune3pro", quality_type="neptune_everyday")
+        s.pop("material", None)
+        s.update(change)
+        return json.dumps({k: v for k, v in s.items() if v is not None})
+
+    def test_a_neptune_profile_is_its_quality(self):
+        quality, user = server.check_settings(self.settings())
+        self.assertEqual((quality, user["__printer"], user["__material"]), ("neptune_everyday", "neptune3pro", "generic_pla_175"))
+        self.assertEqual(server.printer_of(user)["bed"], (235.0, 235.0, 280.0))
+
+    def test_workhorse_qualities_and_materials_are_refused_for_the_neptune(self):
+        for bad in ({"quality_type": "standard"}, {"material": "polylite_pla"}, {"material": "polylite_petg"}):
+            with self.assertRaises(server.Refused):
+                server.check_settings(self.settings(**bad))
+
+    def test_neptune_profiles_are_refused_for_the_workhorse(self):
+        import json
+        with self.assertRaises(server.Refused):
+            server.check_settings(json.dumps(dict(server.CLASS_DEFAULT_SETTINGS, quality_type="neptune_parts")))
+
+    def test_no_arm_extras_on_the_neptune(self):
+        key = sorted(server.ARM_VALUES)[0]
+        with self.assertRaises(server.Refused):
+            server.check_settings(self.settings(**{key: server.ARM_VALUES[key][0]}))
+
+    def test_unknown_printer_is_refused(self):
+        with self.assertRaises(server.Refused):
+            server.check_settings(self.settings(printer="ender3"))
+
+    def test_old_worker_without_printer_means_workhorse(self):
+        import json
+        quality, user = server.check_settings(json.dumps(server.CLASS_DEFAULT_SETTINGS))
+        self.assertEqual((quality, user["__printer"]), ("standard", "workhorse"))
+
+    def test_the_build_volume_follows_the_printer(self):
+        g = b"\n;LAYER:0\nG1 X240 Y10 Z0.3 E1\n;TIME_ELAPSED:1\n"
+        self.assertIsNone(server.outside_build_volume(g))
+        self.assertIn("X240", server.outside_build_volume(g, server.PRINTERS["neptune3pro"]["bed"]))
 
 
 if __name__ == "__main__":

@@ -118,6 +118,19 @@ Container skeleton (`Desktop\uploadmylaser\uploadmylaser`).
   setup `materials`, PLA only by default); the file name ends in -petg / -tpu. The page's temperature
   rows are copied from a real slice: re-check them if the engine files change. Deploy the slicer
   before (or with) a Worker that sends `material`: an old slicer refuses the key.
+- Elegoo Neptune 3 Pro (Dalton's home printer, 2026-11-28; shared/settings.js `NEPTUNE`, `PRINTERS`):
+  a second printer students see only when the teacher ticks it (class setup `printers`, Workhorse only by
+  default). It slices with **CuraEngine 5.12.0** (the home PC's Cura; Linux AppImage in the Dockerfile,
+  started through `container/run-engine-512.sh`), Cura 5.12's own Elegoo files (`engine/res512/`, never
+  edit) and Dalton's own Cura profiles (`profiles/neptune/`: qq_fowler = Everyday, fowler_parts_v1 = Parts,
+  fowler_minis_v1 = Minis; `engine/resolve.py resolve_neptune`). Generic PLA 1.75 only, bed 235 x 235 x
+  280 (page, Worker and container all check it), Elegoo's default start G-code (Dalton's pick), files end
+  in `-n3pro`. No ARM tab, colour pauses or USB copy on it (written for the Workhorse). Toward the
+  slicer a Neptune request carries `printer: "neptune3pro"` and the profile id as `quality_type`; a
+  Workhorse request is unchanged. Checked against Dalton's own Cura 5.12 G-code of the same model
+  (engine/res512/SOURCE.md); `engine/test_resolve.py` keeps all three profiles equal to
+  `engine/reference/resolved_neptune_*_512.json`. The slicer image is Debian 13 (trixie) since then:
+  CuraEngine 5.12 needs GCC 13's libstdc++. Tests: `test/neptune.test.mjs`, `test/browser/neptune.test.mjs`.
 - Use this app's own KV namespace when one is added. Never reuse uploadmycode's or uploadmylaser's.
 
 ## Commands
