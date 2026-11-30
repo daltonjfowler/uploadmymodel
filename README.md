@@ -72,7 +72,8 @@ npm run icons       # redraw icon.svg and the PNG icons into web/public
 ## Credits
 
 3D view and model loading by [three.js](https://threejs.org) and
-[three-mesh-bvh](https://github.com/gkjohnson/three-mesh-bvh) (both MIT). Print profiles use
+[three-mesh-bvh](https://github.com/gkjohnson/three-mesh-bvh), and simplifying very detailed models
+by [meshoptimizer](https://github.com/zeux/meshoptimizer) (all MIT). Print profiles use
 unmodified Cura LulzBot Edition 4.13.2 resource files (LGPL-3.0, see
 [engine/res4132/SOURCE.md](engine/res4132/SOURCE.md) and [NOTICE](NOTICE)). The container runs
 unmodified CuraEngine (AGPL-3.0, source at https://gitlab.com/lulzbot3d/cura-le/cura-engine-le).

@@ -175,6 +175,10 @@ async function openGcode(file) {
   }
 }
 
+// Under this many triangles left on the plate, a model is not simplified to squeeze in: a copy that
+// coarse would not be fair to the model, so the student is asked to remove one instead.
+const MIN_SIMPLIFY_TRIANGLES = 20_000;
+
 async function loadFiles(files) {
   const gcode = files.filter((f) => /\.gcode$/i.test(f.name));
   const pictures = files.filter((f) => isPicture(f.name));
@@ -183,7 +187,7 @@ async function loadFiles(files) {
   if (pictures.length) openPicture(pictures.at(-1)); // the dialog waits on top while models load
   if (files.length && stage === 'preview') setStage('prepare');
   for (const file of files) {
-    if (file.size > LIMITS.maxUploadBytes * 2) {
+    if (file.size > LIMITS.maxOpenBytes) {
       toast(`"${file.name}" is ${fmt(file.size / 1048576)} MB. That is too big to slice here. Ask your teacher to use Cura.`, { kind: 'error', timeout: 10000 });
       continue;
     }
@@ -191,15 +195,39 @@ async function loadFiles(files) {
     // Let the spinner paint before a big file blocks the page.
     await new Promise((r) => requestAnimationFrame(() => setTimeout(r, 0)));
     try {
-      const { name, positions } = await loadModelFile(file);
+      const loaded = await loadModelFile(file);
+      const { name } = loaded;
+      let { positions } = loaded;
       const plateTris = viewer.models.reduce((n, m) => n + m.triangles, 0);
-      if (positions.length / 9 > LIMITS.maxTriangles) {
-        throw new LoadError(`"${file.name}" has ${fmt(positions.length / 9)} triangles. The most is ${fmt(LIMITS.maxTriangles)}. Export it with lower detail.`);
-      }
-      if (plateTris + positions.length / 9 > LIMITS.maxTriangles) {
-        throw new LoadError(`With "${file.name}" the plate would have too much detail to slice (${fmt(plateTris + positions.length / 9)} triangles, the most is ${fmt(LIMITS.maxTriangles)}). Remove a model first.`);
+      const fileTris = positions.length / 9;
+      const room = LIMITS.maxTriangles - plateTris;
+      let simplified = null;
+      if (fileTris > room) {
+        // Too much detail for the slicer: simplify it to fit (web/src/simplify.js), unless the plate
+        // leaves too little room for a fair copy of it.
+        if (room < MIN_SIMPLIFY_TRIANGLES) {
+          throw new LoadError(`With "${file.name}" the plate would have too much detail to slice (${fmt(plateTris + fileTris)} triangles, the most is ${fmt(LIMITS.maxTriangles)}). Remove a model first.`);
+        }
+        busy(`Simplifying ${file.name} (${fmt(fileTris)} triangles)…`);
+        await new Promise((r) => requestAnimationFrame(() => setTimeout(r, 0)));
+        // Loaded only when needed (55 KB of WebAssembly most students never use).
+        const { simplifyPositions } = await import('./simplify.js');
+        simplified = await simplifyPositions(positions, room);
+        if (!simplified) {
+          throw new LoadError(plateTris
+            ? `"${file.name}" has too much detail to fit on this plate (${fmt(fileTris)} triangles). Remove a model first, or export it with lower detail.`
+            : `"${file.name}" has ${fmt(fileTris)} triangles and cannot be simplified enough without changing its shape. Export it with lower detail.`);
+        }
+        positions = simplified.positions;
       }
       const model = viewer.addModel(name, positions);
+      if (simplified) {
+        const soft = simplified.errorMm > 0.1;
+        const moved = simplified.errorMm < 0.01 ? 'less than 0.01' : `at most ${simplified.errorMm.toFixed(2)}`;
+        toast(`"${file.name}" had ${fmt(fileTris)} triangles, more than the slicer takes, so it was simplified to ${fmt(simplified.triangles)}. `
+          + `The shape moved by ${moved} mm${soft ? ': fine details may print softer. Remove other models first to keep more detail' : ', far less than the printer can show'}.`,
+        { kind: soft ? 'warn' : undefined, timeout: 12000 });
+      }
       checkUnits(model);
       checkHealth(model);
     } catch (err) {

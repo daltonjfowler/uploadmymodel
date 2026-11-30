@@ -430,6 +430,11 @@ export function isClassDefault(settings, defaults = CLASS_DEFAULTS) {
 // Model limits the Worker enforces before any slicing (PLAN.md §4). Teacher-set later.
 export const LIMITS = {
   maxUploadBytes: 40 * 1024 * 1024,
+  // A file the page opens (Dalton, 2026-11-30: an 85 MB STL was refused at the old 80 MB). One with more
+  // triangles than maxTriangles is simplified in the browser (web/src/simplify.js), so the plate sent
+  // to the slicer stays under maxUploadBytes. 150 MB of binary STL is 3M triangles: about 400 MB of
+  // memory while it opens, which a Chromebook can spare.
+  maxOpenBytes: 150 * 1024 * 1024,
   // For the whole plate. 40 MB of binary STL at 50 bytes per triangle is ~838k; keep under it.
   maxTriangles: 800_000,
   // No cap on how many objects (Dalton, 2026-11-12): a plate is limited only by detail and size.

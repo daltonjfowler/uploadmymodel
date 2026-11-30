@@ -35,7 +35,9 @@ const CANONICAL_HOST = 'uploadmymodel.com';
 
 const CONTENT_SECURITY_POLICY = [
   "default-src 'self'",
-  "script-src 'self'",
+  // 'wasm-unsafe-eval' lets the page compile WebAssembly (meshoptimizer: web/src/simplify.js), never
+  // JavaScript eval; scripts still come only from this site.
+  "script-src 'self' 'wasm-unsafe-eval'",
   "style-src 'self' 'unsafe-inline'",
   "img-src 'self' data: blob:",
   "connect-src 'self'",

@@ -618,7 +618,9 @@ test('search engines may list the student page and /legal; teacher, API, test pa
   for (const path of ['/teacher/', '/usb-test/', '/api/slicing', '/api/health', '/nope', '/icon.svg']) assert.equal(await robots(path), 'noindex, nofollow', path);
   const home = await worker.fetch(new Request('https://uploadmymodel.com/'), e, {});
   assert.equal(home.headers.get('x-frame-options'), 'DENY');
-  assert.match(home.headers.get('content-security-policy'), /script-src 'self'/);
+  // Scripts only from this site; WebAssembly may compile (meshoptimizer), JavaScript eval may not.
+  assert.match(home.headers.get('content-security-policy'), /script-src 'self' 'wasm-unsafe-eval';/);
+  assert.doesNotMatch(home.headers.get('content-security-policy'), /'unsafe-eval'/);
   const www = await worker.fetch(new Request('https://www.uploadmymodel.com/'), e, {});
   assert.equal(www.status, 301);
   assert.equal(www.headers.get('x-robots-tag'), 'noindex, nofollow');

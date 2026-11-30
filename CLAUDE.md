@@ -23,6 +23,14 @@ Container skeleton (`Desktop\uploadmylaser\uploadmylaser`).
   - `usb-test/index.html` + `src/usb-test.js`: read-only printer USB test (Web Serial; only M115,
     M105, M27, M20 can be sent). Plan for print-from-USB: docs/USB_PRINTING.md.
   - `src/loaders.js`: STL / OBJ / 3MF → triangle soup, and the sample model.
+  - `src/simplify.js`: a file over the triangle cap (shared/settings.js LIMITS.maxTriangles, 800k for the
+    whole plate) is simplified in the browser to fit, instead of refused (Dalton, 2026-11-30: an 85 MB,
+    1.7M-triangle STL). meshoptimizer (MIT, exact version, WebAssembly; loaded on demand as its own chunk)
+    with RegularizeLight + `dropFins` (no back-to-back folds). Refused as before when the shape would move
+    over 0.5% of the model's size or under 20,000 triangles of room are left on the plate. Files open up to
+    LIMITS.maxOpenBytes (150 MB); the plate sent to the slicer stays under maxUploadBytes (40 MB). The CSP
+    has `'wasm-unsafe-eval'` for it (WebAssembly only, never JS eval; worker test checks both).
+    Tests: `test/simplify.test.mjs`, `test/browser/bigfile.test.mjs` (optional 2nd arg: your own big STL).
   - `src/plate-store.js`: keeps the plate in IndexedDB so a reloaded tab gets it back.
   - `src/mesh-health.js`: open / over-shared edge check ("holes" flag), run once per model in idle.
   - `src/image-plate.js`: Picture to plate (left-bar Picture button, key I, or open a PNG/JPG): raised,
