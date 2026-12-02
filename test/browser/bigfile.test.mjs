@@ -10,7 +10,8 @@ const browser = await chromium.launch({ executablePath: CHROME, args: ['--use-an
 const page = await browser.newPage({ viewport: { width: 1366, height: 768 } });
 const errors = [];
 page.on('pageerror', (e) => errors.push('pageerror: ' + e.message));
-page.on('console', (m) => { if (m.type() === 'error') errors.push('console: ' + m.text()); });
+// Cloudflare's analytics beacon (live only) is blocked by the CSP on purpose, as in the other tests.
+page.on('console', (m) => { if (m.type() === 'error' && !/cloudflareinsights/.test(m.text())) errors.push('console: ' + m.text()); });
 const check = (name, got, want) => { const ok = JSON.stringify(got) === JSON.stringify(want); console.log(`${ok ? 'PASS' : 'FAIL'} ${name}: ${JSON.stringify(got)}${ok ? '' : ` (want ${JSON.stringify(want)})`}`); if (!ok) process.exitCode = 1; };
 
 /** A closed sphere, radius 18 mm, seg x seg steps, as a binary STL (2*seg*(seg-1) triangles). */
