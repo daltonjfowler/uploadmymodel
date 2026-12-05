@@ -198,7 +198,9 @@ export const QUALITIES = [
     id: 'neptune_minis', printer: 'neptune3pro', curaName: 'fowler_minis_v1', label: 'Minis',
     layerMm: 0.08, firstLayerMm: 0.2, nozzleC: 210, firstLayerNozzleC: 210, fan: '100%', fanFullLayer: 3,
     blurb: 'Your fowler_minis_v1 profile. Very thin layers, slow, for miniatures. Takes a long time.',
-    presets: { walls: 3, infillDensity: 15, infillPattern: 'gyroid', support: 'everywhere', supportAngle: 45, adhesion: 'skirt' },
+    // No presets on purpose (Dalton 2026-12-05: "whatever mini setting we had was amazing, leave it as is"):
+    // Minis prints with the class choices it had since 2026-11-28 (2 walls, 20% grid, supports from the
+    // plate at 60°, skirt), not the profile's own gyroid / 3 walls / everywhere 45°.
   },
   // Elegoo Neptune 4 Plus: two profiles written for Warhammer 40k minis and terrain
   // (profiles/neptune4plus/umm_n4plus_*, engine/resolve.py N4PLUS_PROFILES). Numbers from
