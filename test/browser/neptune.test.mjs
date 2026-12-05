@@ -104,6 +104,15 @@ const bedX = (page) => page.evaluate(() => window.umm.viewer.printer.bed.x);
   await page.click('.seg.placement button:has-text("Everywhere")');
   await page.waitForTimeout(200);
   check('the student may still change it', await page.$eval('.seg.placement button.on', (e) => e.textContent), 'Everywhere');
+  // Dalton 2026-12-05: a reset that keeps the printer and the mode (the class reset goes to the Workhorse).
+  const foot = () => page.$$eval('#settings .settings-foot button', (b) => b.map((x) => `${x.textContent}${x.disabled ? ' (off)' : ''}`));
+  check('two resets on the 4 Plus', await foot(), ['↺ Reset to Terrain defaults', '↺ Back to class settings (Workhorse)']);
+  await page.click('#settings .settings-foot button:has-text("Reset to Terrain defaults")');
+  await page.waitForTimeout(200);
+  check('mode reset: still the 4 Plus, Terrain, its own supports', [await page.$eval('.seg.printer button.on', (e) => e.textContent), await page.$eval('.seg.quality button.on strong', (e) => e.textContent), await page.$eval('.seg.placement button.on', (e) => e.textContent)], ['Neptune 4 Plus', 'Terrain', 'Touching build plate']);
+  check('nothing left to reset in the mode', (await foot())[0], '↺ Reset to Terrain defaults (off)');
+  await page.click('.seg.placement button:has-text("Everywhere")');
+  await page.waitForTimeout(200);
   await page.click('.seg.quality button:has-text("Standard")');
   await page.waitForTimeout(200);
   check('picking a mode sets that mode\'s choices', [await page.$eval('.seg.placement button.on', (e) => e.textContent), /The Standard setting/.test(await body())], ['Touching build plate', true]);

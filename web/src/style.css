@@ -292,7 +292,7 @@ input[type=range]::-moz-range-thumb { width: 14px; height: 14px; border-radius: 
   border: 1px solid var(--line); color: var(--muted); font-size: .88rem;
 }
 .locked-line strong { color: var(--ink); font-weight: 600; }
-.settings-foot { border-top: 1px solid var(--line); padding: 5px 12px; display: flex; justify-content: flex-end; }
+.settings-foot { border-top: 1px solid var(--line); padding: 5px 12px; display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 2px 14px; }
 
 /* Hover help card, left of the settings panel (Cura does this) */
 .hint {

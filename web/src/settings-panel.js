@@ -258,6 +258,25 @@ export class SettingsPanel extends EventTarget {
     return r;
   }
 
+  /** The settings the chosen printer and mode start with: the class defaults, then the mode's presets
+   * (presetsFor) where the teacher has not locked the setting. */
+  modeDefaults() {
+    const { printer, quality } = this.settings;
+    const out = { ...this.config.defaults, printer, quality };
+    for (const [k, v] of Object.entries(presetsFor(quality, printer))) if (this.config.open[k]) out[k] = v;
+    return out;
+  }
+
+  /** Back to the mode's own settings: keeps the printer, the layer height and the third tab. */
+  resetMode() {
+    const next = this.modeDefaults();
+    this.mine = Object.fromEntries(Object.entries(next).filter(([k, v]) => v !== this.config.defaults[k]));
+    this.settings = next;
+    save(STORE_SETTINGS, this.mine);
+    this.render();
+    this.dispatchEvent(new Event('change'));
+  }
+
   reset() {
     this.settings = { ...this.config.defaults };
     this.mine = {};
@@ -343,7 +362,20 @@ export class SettingsPanel extends EventTarget {
     this.root.append(body);
 
     const foot = el('div', { class: 'settings-foot' });
-    const reset = el('button', { type: 'button', class: 'linkbtn', disabled: changed ? null : '' }, '↺ Back to class settings');
+    // Dalton 2026-12-05: on another printer than the class's, "Back to class settings" goes back to
+    // the Workhorse, so there is also a reset that keeps the printer and the mode.
+    const classPrinter = this.config.defaults.printer ?? 'workhorse';
+    if (this.settings.printer !== classPrinter) {
+      const mode = this.modeDefaults();
+      const differs = Object.keys(mode).some((k) => this.settings[k] !== mode[k]);
+      const q = qualityById(this.settings.quality, this.settings.printer);
+      const own = el('button', { type: 'button', class: 'linkbtn', disabled: differs ? null : '' }, `↺ Reset to ${q.label} defaults`);
+      own.addEventListener('click', () => this.resetMode());
+      this.hintOn(own, `Reset to ${q.label} defaults`, `Stays on the ${this.printer.short} and ${q.label}; everything else goes back to what ${q.label} sets.`);
+      foot.append(own);
+    }
+    const reset = el('button', { type: 'button', class: 'linkbtn', disabled: changed ? null : '' },
+      this.settings.printer !== classPrinter ? `↺ Back to class settings (${printerById(classPrinter).short})` : '↺ Back to class settings');
     reset.addEventListener('click', () => this.reset());
     foot.append(reset);
     this.root.append(foot);
