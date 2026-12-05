@@ -144,7 +144,10 @@ Container skeleton (`Desktop\uploadmylaser\uploadmylaser`).
   third printer, the same kind as the 3 Pro (`engine: 'cura512'`; `isCura512()` instead of checking the
   3 Pro's id; `engine/resolve.py CURA512_PRINTERS` + `resolve_cura512(printer, profile)`). Three profiles
   written for him (Warhammer 40k): `n4plus_standard` (0.16 mm, everyday prints), `n4plus_minis`
-  (0.08 mm, the default) and `n4plus_terrain` (0.2 mm),
+  (0.08 mm, the default) and `n4plus_terrain` (0.2 mm). Each mode is a whole preset (`presets` on the
+  QUALITIES entry, `presetsFor`): picking it sets support placement + angle, walls, infill and adhesion
+  (settings-panel.js `withPresets`), because the student's choices go on top of the profile and the
+  class defaults (60°, 2 walls, 20% grid) would otherwise replace them (Dalton 2026-12-05). Profiles in
   `profiles/neptune4plus/umm_n4plus_*`. His own Neptune4Plus_PLA_Miniature_0.08 (read from his G-code's
   settings block) stays in that folder as a record only: Dalton called it bad (1.2 mm tree branches).
   Bed 330 x 330 x 387 with a 4 mm no-go border (edge margin 9), files end in

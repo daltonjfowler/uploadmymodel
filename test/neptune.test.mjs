@@ -6,7 +6,7 @@ import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import {
   CLASS_DEFAULTS, DEFAULT_CLASS_CONFIG, NEPTUNE, NEPTUNE4PLUS, applyClassLocks, checkAgainstClass, gcodeFileName, lockedRows, printerById,
-  qualitiesFor, summarize, toCuraOverrides, validateClassConfig, validateSettings, wallChoicesFor,
+  presetsFor, qualitiesFor, summarize, toCuraOverrides, validateClassConfig, validateSettings, wallChoicesFor,
 } from '../shared/settings.js';
 import { checkPlateSTL } from '../src/worker.js';
 
@@ -157,4 +157,24 @@ test('the page\'s Neptune numbers match what the slicer works out (engine/refere
     assert.equal(Number(e.cool_fan_full_layer), q.fanFullLayer, `${q.id} fan full layer`);
     assert.equal(Number(r.global.material_bed_temperature), printerById(q.printer).bedC, `${q.id} bed`);
   }
+});
+
+// Dalton 2026-12-05: the 4 Plus modes are whole presets. Each preset must be a valid student choice,
+// and reach the slicer as its own Cura values instead of the class's LulzBot ones.
+test('Neptune 4 Plus: each mode brings its own supports, walls and infill', () => {
+  const want = {
+    n4plus_standard: { support: 'buildplate', supportAngle: 55, walls: 3, infillDensity: 15, infillPattern: 'cubic', adhesion: 'skirt' },
+    n4plus_minis: { support: 'everywhere', supportAngle: 50, walls: 3, infillDensity: 20, infillPattern: 'cubic', adhesion: 'skirt' },
+    n4plus_terrain: { support: 'buildplate', supportAngle: 60, walls: 3, infillDensity: 15, infillPattern: 'cubic', adhesion: 'skirt' },
+  };
+  for (const [quality, p] of Object.entries(want)) {
+    assert.deepEqual(presetsFor(quality, 'neptune4plus'), p, quality);
+    const r = validateSettings({ printer: 'neptune4plus', quality, ...p });
+    assert.equal(r.ok, true, `${quality}: ${r.errors}`);
+    const c = toCuraOverrides(r.settings);
+    assert.deepEqual([c.support_type, c.support_angle, c.wall_line_count, c.infill_sparse_density, c.infill_pattern, c.adhesion_type],
+      [p.support, p.supportAngle, p.walls, p.infillDensity, p.infillPattern, p.adhesion], quality);
+  }
+  assert.deepEqual(presetsFor('standard', 'workhorse'), {}, 'the Workhorse keeps the class settings');
+  assert.deepEqual(presetsFor('neptune_everyday', 'neptune3pro'), {});
 });

@@ -4,7 +4,7 @@
 
 import {
   ADHESION_CHOICES, DEFAULT_CLASS_CONFIG, INFILL_PATTERNS, MATERIALS, PRINTERS, materialById, SECTIONS, SETTINGS, SIMPLE_ADHESION, SIMPLE_QUALITIES, lockedRows,
-  SUPPORT_CHOICES, TREE_SUPPORT_INFILL, applyClassLocks, defaultQualityFor, isClassDefault, printerById, qualitiesFor, qualityById, summarize, wallChoicesFor,
+  SUPPORT_CHOICES, TREE_SUPPORT_INFILL, applyClassLocks, defaultQualityFor, isClassDefault, presetsFor, printerById, qualitiesFor, qualityById, summarize, wallChoicesFor,
   validateClassConfig, validateSettings,
 } from '../../shared/settings.js';
 import {
@@ -52,10 +52,14 @@ function infillWords(v) {
   return 'Solid plastic. Heaviest and slowest.';
 }
 
-function angleWords(v) {
+function angleWords(v, s = {}) {
+  // Dalton 2026-12-05: "LulzBot's default" only on the LulzBot; a Neptune 4 Plus mode names itself.
+  const own = presetsFor(s.quality, s.printer ?? 'workhorse').supportAngle;
+  if (own !== undefined && v === own) return `The ${qualityById(s.quality, s.printer).label} setting for the ${printerById(s.printer).short}. Right for most prints like these.`;
+  if (v === 60 && (s.printer ?? 'workhorse') === 'workhorse') return "LulzBot's default. Right for most models.";
   if (v <= 45) return 'Lots of support. Even gentle slopes get held up. Uses more plastic.';
   if (v <= 55) return 'More support than normal. Better for tricky models.';
-  if (v === 60) return "LulzBot's default. Right for most models.";
+  if (v === 60) return 'A common choice. Right for most models.';
   if (v <= 70) return 'Less support. Steep slopes print on their own but may droop a little.';
   return 'Very little support. Only nearly flat overhangs get held up. Expect droop.';
 }
@@ -135,12 +139,7 @@ export class SettingsPanel extends EventTarget {
   setPrinter(id) {
     if (this.settings.printer === id) return;
     const quality = qualityById(this.settings.quality, id).id === this.settings.quality ? this.settings.quality : defaultQualityFor(id);
-    this.settings = { ...this.settings, printer: id, quality };
-    for (const [k, v] of Object.entries({ printer: id, quality })) {
-      if (v === this.config.defaults[k]) delete this.mine[k];
-      else this.mine[k] = v;
-    }
-    save(STORE_SETTINGS, this.mine);
+    this.commit(this.withPresets({ ...this.settings, printer: id, quality }));
     this.render();
     this.dispatchEvent(new Event('change'));
   }
@@ -198,14 +197,40 @@ export class SettingsPanel extends EventTarget {
 
   set(id, value) {
     if (this.settings[id] === value) return;
-    this.settings = { ...this.settings, [id]: value };
-    // Back at the class default = not the student's own choice any more.
-    if (value === this.config.defaults[id]) delete this.mine[id];
-    else this.mine[id] = value;
+    const next = { ...this.settings, [id]: value };
+    this.commit(id === 'quality' ? this.withPresets(next) : next);
     if (id === 'support' && value !== 'none') this.lastPlacement = value;
-    save(STORE_SETTINGS, this.mine);
     this.render();
     this.dispatchEvent(new Event('change'));
+  }
+
+  /**
+   * `next` with the presets of its layer height (presetsFor: the Neptune 4 Plus modes) in place of the
+   * old one's: picking a mode always sets that mode's choices. Locked settings stay the teacher's. A
+   * value only the old mode set goes back to the class default, unless the student changed it since.
+   */
+  withPresets(next) {
+    const from = presetsFor(this.settings.quality, this.settings.printer);
+    const to = presetsFor(next.quality, next.printer);
+    if (from === to) return next;
+    const out = { ...next };
+    for (const k of new Set([...Object.keys(from), ...Object.keys(to)])) {
+      if (!this.config.open[k]) continue;
+      if (k in from && !(k in to) && out[k] !== from[k]) continue;
+      out[k] = k in to ? to[k] : this.config.defaults[k];
+    }
+    return out;
+  }
+
+  /** Put new settings in place and remember the student's own choices (not the class default). */
+  commit(next) {
+    for (const [k, v] of Object.entries(next)) {
+      if (this.settings[k] === v) continue;
+      if (v === this.config.defaults[k]) delete this.mine[k];
+      else this.mine[k] = v;
+    }
+    this.settings = next;
+    save(STORE_SETTINGS, this.mine);
   }
 
   /** The teacher's class setup: locked settings snap to the teacher's value. */
@@ -790,7 +815,7 @@ export class SettingsPanel extends EventTarget {
       const x = Number(input.value);
       out.textContent = `${x}${def.unit}`;
       input.style.setProperty('--pct', pct(x));
-      words.textContent = describe(x);
+      words.textContent = describe(x, this.settings);
       this.dispatchEvent(new CustomEvent('preview', { detail: { [id]: x } }));
     });
     input.addEventListener('change', () => this.set(id, Number(input.value)));
@@ -802,7 +827,7 @@ export class SettingsPanel extends EventTarget {
       for (let t = def.min; t <= def.max; t += def.tickStep) ticks.append(el('span', {}, `${t}`));
       wrap.append(ticks);
     }
-    const words = el('p', { class: 'note' }, describe(v));
+    const words = el('p', { class: 'note' }, describe(v, this.settings));
     wrap.append(words);
     return wrap;
   }

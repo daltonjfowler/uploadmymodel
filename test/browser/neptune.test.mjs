@@ -91,6 +91,25 @@ const bedX = (page) => page.evaluate(() => window.umm.viewer.printer.bed.x);
   await page.click('#action button.primary');
   await page.waitForSelector('#action .result.ok', { timeout: 20000 });
   check('slice sends the 4 Plus and its profile', [sent()?.printer, sent()?.quality], ['neptune4plus', 'n4plus_minis']);
+  // Dalton 2026-12-05: each mode is a whole preset (presetsFor), not the class's LulzBot choices.
+  const s = sent() ?? {};
+  check('Minis sends its own supports, walls, infill', [s.support, s.supportAngle, s.walls, s.infillDensity, s.infillPattern, s.adhesion], ['everywhere', 50, 3, 20, 'cubic', 'skirt']);
+  await page.click('.stage[data-stage="prepare"]'); // a slice opens Preview; settings are on Prepare
+  await page.waitForTimeout(200);
+  const body = () => page.$eval('.settings-body', (e) => e.textContent);
+  check('angle words name the mode, not LulzBot', [/The Minis setting for the Neptune 4 Plus/.test(await body()), /LulzBot's default/.test(await body())], [true, false]);
+  await page.click('.seg.quality button:has-text("Terrain")');
+  await page.waitForTimeout(200);
+  check('Terrain: supports from the plate, 60°', [await page.$eval('.seg.placement button.on', (e) => e.textContent), /The Terrain setting/.test(await body())], ['Touching build plate', true]);
+  await page.click('.seg.placement button:has-text("Everywhere")');
+  await page.waitForTimeout(200);
+  check('the student may still change it', await page.$eval('.seg.placement button.on', (e) => e.textContent), 'Everywhere');
+  await page.click('.seg.quality button:has-text("Standard")');
+  await page.waitForTimeout(200);
+  check('picking a mode sets that mode\'s choices', [await page.$eval('.seg.placement button.on', (e) => e.textContent), /The Standard setting/.test(await body())], ['Touching build plate', true]);
+  await page.click('.seg.printer button:has-text("Workhorse")');
+  await page.waitForTimeout(200);
+  check('back on the Workhorse: class settings and LulzBot words', [await page.$eval('.seg.adhesion button.on', (e) => e.textContent), /LulzBot's default/.test(await body())], ['Skirt', true]);
   await ctx.close();
 }
 

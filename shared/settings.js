@@ -203,18 +203,32 @@ export const QUALITIES = [
     id: 'n4plus_standard', printer: 'neptune4plus', curaName: 'umm_n4plus_standard', label: 'Standard',
     layerMm: 0.16, firstLayerMm: 0.2, nozzleC: 210, firstLayerNozzleC: 215, fan: '100%', fanFullLayer: 3,
     blurb: 'For everyday prints: 0.16 mm layers, a good balance of looks and speed.',
+    presets: { walls: 3, infillDensity: 15, infillPattern: 'cubic', support: 'buildplate', supportAngle: 55, adhesion: 'skirt' },
   },
   {
     id: 'n4plus_minis', printer: 'neptune4plus', curaName: 'umm_n4plus_minis', label: 'Minis',
     layerMm: 0.08, firstLayerMm: 0.2, nozzleC: 205, firstLayerNozzleC: 210, fan: '100%', fanFullLayer: 3,
     blurb: 'For miniatures: very thin 0.08 mm layers, slow outer walls, sturdy tree supports that snap off clean. Takes a long time.',
+    // Supports everywhere: a cloak or an arm often hangs over the mini itself, not over the bed.
+    presets: { walls: 3, infillDensity: 20, infillPattern: 'cubic', support: 'everywhere', supportAngle: 50, adhesion: 'skirt' },
   },
   {
     id: 'n4plus_terrain', printer: 'neptune4plus', curaName: 'umm_n4plus_terrain', label: 'Terrain',
     layerMm: 0.2, firstLayerMm: 0.2, nozzleC: 210, firstLayerNozzleC: 215, fan: '100%', fanFullLayer: 3,
     blurb: 'For terrain and big flat pieces: 0.2 mm layers at the printer\'s fast speeds. Several times quicker than Minis.',
+    presets: { walls: 3, infillDensity: 15, infillPattern: 'cubic', support: 'buildplate', supportAngle: 60, adhesion: 'skirt' },
   },
 ];
+
+/**
+ * What a layer height sets besides itself (Dalton 2026-12-05: the Neptune 4 Plus modes are whole
+ * presets). The student's choices are sent on top of the profile, so without these the class defaults
+ * (60°, 2 walls, 20% grid, supports from the plate) would replace what the mode was written for.
+ * Picking the mode sets them (settings-panel.js); the student may still change each one.
+ */
+export function presetsFor(qualityId, printerId) {
+  return qualityById(qualityId, printerId).presets ?? {};
+}
 
 /** The layer heights (quality profiles) one printer offers. */
 export function qualitiesFor(printerId) {
