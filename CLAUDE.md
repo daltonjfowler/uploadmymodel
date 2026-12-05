@@ -142,9 +142,9 @@ Container skeleton (`Desktop\uploadmylaser\uploadmylaser`).
   CuraEngine 5.12 needs GCC 13's libstdc++. Tests: `test/neptune.test.mjs`, `test/browser/neptune.test.mjs`.
 - Elegoo Neptune 4 Plus (Dalton's friend's printer, 2026-12-04; shared/settings.js `NEPTUNE4PLUS`): a
   third printer, the same kind as the 3 Pro (`engine: 'cura512'`; `isCura512()` instead of checking the
-  3 Pro's id; `engine/resolve.py CURA512_PRINTERS` + `resolve_cura512(printer, profile)`). Three profiles
-  written for him (Warhammer 40k): `n4plus_standard` (0.16 mm, everyday prints), `n4plus_minis`
-  (0.08 mm, the default) and `n4plus_terrain` (0.2 mm). Each mode is a whole preset (`presets` on the
+  3 Pro's id; `engine/resolve.py CURA512_PRINTERS` + `resolve_cura512(printer, profile)`). Four profiles
+  written for him (Warhammer 40k): `n4plus_minis` (0.08 mm, the default), `n4plus_detail` (0.12 mm,
+  vehicles and detailed terrain), `n4plus_standard` (0.16 mm, everyday prints) and `n4plus_terrain` (0.2 mm). Each mode is a whole preset (`presets` on the
   QUALITIES entry, `presetsFor`): picking it sets support placement + angle, walls, infill and adhesion
   (settings-panel.js `withPresets`), because the student's choices go on top of the profile and the
   class defaults (60°, 2 walls, 20% grid) would otherwise replace them (Dalton 2026-12-05). The 3 Pro's

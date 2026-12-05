@@ -83,7 +83,7 @@ const bedX = (page) => page.evaluate(() => window.umm.viewer.printer.bed.x);
   await page.waitForTimeout(200);
   check('4 Plus bed 330 mm', await bedX(page), 330);
   check('chip names the 4 Plus', await page.$eval('#printerChip strong', (e) => e.textContent), 'Elegoo Neptune 4 Plus');
-  check('its three profiles', await page.$$eval('.seg.quality button strong', (b) => b.map((x) => x.textContent)), ['Standard', 'Minis', 'Terrain']);
+  check('its four profiles, thinnest first', await page.$$eval('.seg.quality button strong', (b) => b.map((x) => x.textContent)), ['Minis', 'Detail', 'Standard', 'Terrain']);
   check('summary says Neptune 4 Plus', /^Neptune 4 Plus · Minis 0\.08 mm/.test(await page.$eval('.settings-summary', (e) => e.textContent)), true);
   await page.click('#sample');
   await page.fill('.name-field input[autocomplete="given-name"]', 'Dalton');

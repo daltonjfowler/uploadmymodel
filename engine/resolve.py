@@ -342,8 +342,9 @@ NEPTUNE_PROFILES = {
 # layer ("not_supported"), so every value is the definition's or the profile's.
 N4PLUS_PROFILES_DIR = os.environ.get("N4PLUS_PROFILES", os.path.join(HERE, "..", "profiles", "neptune4plus"))
 N4PLUS_PROFILES = {
-    "n4plus_standard": ("umm_n4plus_standard", None, {}),
     "n4plus_minis": ("umm_n4plus_minis", None, {}),
+    "n4plus_detail": ("umm_n4plus_detail", None, {}),
+    "n4plus_standard": ("umm_n4plus_standard", None, {}),
     "n4plus_terrain": ("umm_n4plus_terrain", None, {}),
 }
 # The printers CuraEngine 5.12 slices (shared/settings.js PRINTERS with engine 'cura512'): Cura

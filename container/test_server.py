@@ -13,7 +13,7 @@ fake_resolve.resolve = lambda quality, gl_user=None, ex_user=None, material_id="
 fake_resolve.resolve_cura512 = lambda printer, profile, gl_user=None, ex_user=None: {}
 fake_resolve.CURA512_PRINTERS = {
     "neptune3pro": {"profiles": {"neptune_minis": None, "neptune_everyday": None, "neptune_everyday_020": None, "neptune_parts": None}},
-    "neptune4plus": {"profiles": {"n4plus_standard": None, "n4plus_minis": None, "n4plus_terrain": None}},
+    "neptune4plus": {"profiles": {"n4plus_minis": None, "n4plus_detail": None, "n4plus_standard": None, "n4plus_terrain": None}},
 }
 fake_run = types.ModuleType("run")
 fake_run.ENGINE = sys.executable  # server.py asks the engine for its version once; any program will do

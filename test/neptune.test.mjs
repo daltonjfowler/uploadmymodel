@@ -104,7 +104,7 @@ test('Neptune 4 Plus: allowed only when ticked, its own profile, bed and file na
   const s = { ...CLASS_DEFAULTS, printer: 'neptune4plus', quality: 'n4plus_minis' };
   assert.deepEqual(checkAgainstClass(s, DEFAULT_CLASS_CONFIG), ['Printer']);
   assert.deepEqual(checkAgainstClass(s, withBoth), []);
-  assert.deepEqual(qualitiesFor('neptune4plus').map((q) => q.id), ['n4plus_standard', 'n4plus_minis', 'n4plus_terrain']);
+  assert.deepEqual(qualitiesFor('neptune4plus').map((q) => q.id), ['n4plus_minis', 'n4plus_detail', 'n4plus_standard', 'n4plus_terrain']);
   assert.equal(toCuraOverrides({ printer: 'neptune4plus', quality: 'n4plus_terrain' }).quality_type, 'n4plus_terrain');
   const r = validateSettings({ printer: 'neptune4plus' });
   assert.equal(r.ok, true);
@@ -165,6 +165,7 @@ test('Neptune 4 Plus: each mode brings its own supports, walls and infill', () =
   const want = {
     n4plus_standard: { support: 'buildplate', supportAngle: 55, walls: 3, infillDensity: 15, infillPattern: 'cubic', adhesion: 'skirt' },
     n4plus_minis: { support: 'everywhere', supportAngle: 50, walls: 3, infillDensity: 20, infillPattern: 'cubic', adhesion: 'skirt' },
+    n4plus_detail: { support: 'buildplate', supportAngle: 50, walls: 3, infillDensity: 15, infillPattern: 'cubic', adhesion: 'skirt' },
     n4plus_terrain: { support: 'buildplate', supportAngle: 60, walls: 3, infillDensity: 15, infillPattern: 'cubic', adhesion: 'skirt' },
   };
   for (const [quality, p] of Object.entries(want)) {
