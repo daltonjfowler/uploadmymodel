@@ -178,22 +178,27 @@ export const QUALITIES = [
     id: 'neptune_everyday', printer: 'neptune3pro', curaName: 'qq_fowler', label: 'Everyday',
     layerMm: 0.15, firstLayerMm: 0.3, nozzleC: 210, firstLayerNozzleC: 210, fan: '100%', fanFullLayer: 4,
     blurb: 'Your qq_fowler profile. Thick first layer that sticks well.',
+    // From his own profiles (resolved_neptune_*_512.json), so the class defaults do not replace them.
+    presets: { walls: 2, infillDensity: 20, infillPattern: 'gyroid', support: 'everywhere', supportAngle: 45, adhesion: 'skirt' },
   },
   {
     // Dalton runs qq_fowler at 0.15 or 0.2 (2026-11-28): the same profile with 0.2 mm layers.
     id: 'neptune_everyday_020', printer: 'neptune3pro', curaName: 'qq_fowler', label: 'Everyday',
     layerMm: 0.2, firstLayerMm: 0.3, nozzleC: 210, firstLayerNozzleC: 210, fan: '100%', fanFullLayer: 3,
     blurb: 'Your qq_fowler profile with 0.2 mm layers. Faster, lines a little more visible.',
+    presets: { walls: 2, infillDensity: 20, infillPattern: 'gyroid', support: 'everywhere', supportAngle: 45, adhesion: 'skirt' },
   },
   {
     id: 'neptune_parts', printer: 'neptune3pro', curaName: 'fowler_parts_v1', label: 'Parts',
     layerMm: 0.16, firstLayerMm: 0.2, nozzleC: 215, firstLayerNozzleC: 215, fan: '80%', fanFullLayer: 5,
     blurb: 'Your fowler_parts_v1 profile. Sturdy parts, a little hotter, fan at 80%.',
+    presets: { walls: 3, infillDensity: 20, infillPattern: 'gyroid', support: 'everywhere', supportAngle: 45, adhesion: 'brim' },
   },
   {
     id: 'neptune_minis', printer: 'neptune3pro', curaName: 'fowler_minis_v1', label: 'Minis',
     layerMm: 0.08, firstLayerMm: 0.2, nozzleC: 210, firstLayerNozzleC: 210, fan: '100%', fanFullLayer: 3,
     blurb: 'Your fowler_minis_v1 profile. Very thin layers, slow, for miniatures. Takes a long time.',
+    presets: { walls: 3, infillDensity: 15, infillPattern: 'gyroid', support: 'everywhere', supportAngle: 45, adhesion: 'skirt' },
   },
   // Elegoo Neptune 4 Plus: two profiles written for Warhammer 40k minis and terrain
   // (profiles/neptune4plus/umm_n4plus_*, engine/resolve.py N4PLUS_PROFILES). Numbers from

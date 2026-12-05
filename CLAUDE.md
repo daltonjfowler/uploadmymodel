@@ -147,7 +147,8 @@ Container skeleton (`Desktop\uploadmylaser\uploadmylaser`).
   (0.08 mm, the default) and `n4plus_terrain` (0.2 mm). Each mode is a whole preset (`presets` on the
   QUALITIES entry, `presetsFor`): picking it sets support placement + angle, walls, infill and adhesion
   (settings-panel.js `withPresets`), because the student's choices go on top of the profile and the
-  class defaults (60°, 2 walls, 20% grid) would otherwise replace them (Dalton 2026-12-05). Profiles in
+  class defaults (60°, 2 walls, 20% grid) would otherwise replace them (Dalton 2026-12-05). The 3 Pro's
+  modes have presets too: Dalton's own profile values (supports everywhere 45°, gyroid; Parts brim). Profiles in
   `profiles/neptune4plus/umm_n4plus_*`. His own Neptune4Plus_PLA_Miniature_0.08 (read from his G-code's
   settings block) stays in that folder as a record only: Dalton called it bad (1.2 mm tree branches).
   Bed 330 x 330 x 387 with a 4 mm no-go border (edge margin 9), files end in

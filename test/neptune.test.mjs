@@ -176,5 +176,14 @@ test('Neptune 4 Plus: each mode brings its own supports, walls and infill', () =
       [p.support, p.supportAngle, p.walls, p.infillDensity, p.infillPattern, p.adhesion], quality);
   }
   assert.deepEqual(presetsFor('standard', 'workhorse'), {}, 'the Workhorse keeps the class settings');
-  assert.deepEqual(presetsFor('neptune_everyday', 'neptune3pro'), {});
+  // The 3 Pro's modes carry Dalton's own profile values (resolved_neptune_*_512.json).
+  const own = { support: 'everywhere', supportAngle: 45, infillPattern: 'gyroid' };
+  assert.deepEqual(presetsFor('neptune_everyday', 'neptune3pro'), { ...own, walls: 2, infillDensity: 20, adhesion: 'skirt' });
+  assert.deepEqual(presetsFor('neptune_everyday_020', 'neptune3pro'), { ...own, walls: 2, infillDensity: 20, adhesion: 'skirt' });
+  assert.deepEqual(presetsFor('neptune_parts', 'neptune3pro'), { ...own, walls: 3, infillDensity: 20, adhesion: 'brim' });
+  assert.deepEqual(presetsFor('neptune_minis', 'neptune3pro'), { ...own, walls: 3, infillDensity: 15, adhesion: 'skirt' });
+  for (const q of ['neptune_everyday', 'neptune_everyday_020', 'neptune_parts', 'neptune_minis']) {
+    const r = validateSettings({ printer: 'neptune3pro', quality: q, ...presetsFor(q, 'neptune3pro') });
+    assert.equal(r.ok, true, `${q}: ${r.errors}`);
+  }
 });
