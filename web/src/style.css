@@ -509,6 +509,7 @@ ul.plain { margin: 0; padding-left: 20px; color: var(--muted); }
 @media (max-width: 900px) {
   .chip-text small, .toplink { display: none; }
   .page .toplink { display: inline; } /* the teacher page keeps its way back to the student page */
+  .titlebar .teacher-link { display: inline-block; } /* Dalton 2026-12-05: teachers on a phone need it too */
   .settings { width: min(352px, calc(100% - 24px)); }
   .action { width: min(352px, calc(100% - 24px)); }
   .objects { display: none; }
