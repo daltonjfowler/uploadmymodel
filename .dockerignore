@@ -10,4 +10,5 @@
 !container/class_defaults.json
 !engine/res512/
 !profiles/neptune/
+!profiles/neptune4plus/
 !container/run-engine-512.sh

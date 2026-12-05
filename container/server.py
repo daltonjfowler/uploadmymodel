@@ -5,7 +5,7 @@ POST /slice
            as the Worker checked it (web/src/viewer.js exportPlateSTL).
   header:  x-cura-settings: JSON from shared/settings.js toCuraOverrides() (already checked by the
            Worker against the allow-lists and the teacher's locks; checked again here). With
-           "printer": "neptune3pro" it is Dalton's Elegoo Neptune 3 Pro (CuraEngine 5.12, see PRINTERS).
+           "printer": "neptune3pro" / "neptune4plus" it is an Elegoo Neptune (CuraEngine 5.12, see PRINTERS).
   answer:  200 text/plain G-code, with x-print-time-s, x-filament-m, x-filament-g, x-layers,
            x-engine-seconds, x-attempts. 400 / 413 / 500 JSON {"error": ...} otherwise.
 GET /health -> {"ok": true, "engine": "<version line>", "engine_neptune": "<5.12 version line>"}
@@ -51,9 +51,13 @@ QUALITY = {"high detail": "high_detail", "standard": "standard", "high speed": "
 # 2026-11-28) slices with CuraEngine 5.12 and Dalton's own Cura profiles (engine/resolve.py
 # resolve_neptune): its quality_type is one of those profiles, its material is always Generic PLA
 # 1.75 mm, and it has no ARM extras and no colour pauses (pause.py is written for the Workhorse).
+# The Elegoo Neptune 4 Plus (a friend's printer, 2026-12-04) is the same kind with its own profile
+# (resolve.CURA512_PRINTERS).
+ENGINE_512 = os.environ.get("CURA_ENGINE_512", r"C:\Program Files\UltiMaker Cura 5.12.0\CuraEngine.exe")
 PRINTERS = {
     "workhorse": {"bed": (280.0, 280.0, 285.0)},
-    "neptune3pro": {"bed": (235.0, 235.0, 280.0), "engine": os.environ.get("CURA_ENGINE_512", r"C:\Program Files\UltiMaker Cura 5.12.0\CuraEngine.exe")},
+    "neptune3pro": {"bed": (235.0, 235.0, 280.0), "engine": ENGINE_512},
+    "neptune4plus": {"bed": (330.0, 330.0, 387.0), "engine": ENGINE_512},
 }
 NEPTUNE_MATERIAL = "generic_pla_175"
 # The filaments (shared/settings.js MATERIALS, engine/resolve.py MATERIALS). Optional in the settings
@@ -97,7 +101,7 @@ ENGINE_VERSION = _version.group(0) if _version else "unknown"
 
 def _engine_512_version():
     try:
-        p = subprocess.run([PRINTERS["neptune3pro"]["engine"], "help"], capture_output=True, text=True, timeout=20)
+        p = subprocess.run([ENGINE_512, "help"], capture_output=True, text=True, timeout=20)
         v = re.search(r"Cura_SteamEngine version \S+", p.stdout + p.stderr)
         return v.group(0) if v else "unknown"
     except (OSError, subprocess.SubprocessError):
@@ -125,14 +129,14 @@ def check_settings(raw):
     printer = s.pop("printer", "workhorse")
     if not isinstance(printer, str) or printer not in PRINTERS:
         raise Refused(400, "printer")
-    neptune = printer == "neptune3pro"
+    neptune = printer in resolve.CURA512_PRINTERS
     material = s.pop("material", NEPTUNE_MATERIAL if neptune else "polylite_pla")
     if material not in ({NEPTUNE_MATERIAL} if neptune else MATERIAL_IDS):
         raise Refused(400, "material")
     extras = set() if neptune else set(ARM_VALUES)
     if not expected <= set(s) or not set(s) <= expected | extras:
         raise Refused(400, f"settings keys must be {sorted(expected)} plus only these extras: {sorted(extras)}")
-    if not isinstance(s["quality_type"], str) or s["quality_type"] not in (resolve.NEPTUNE_PROFILES if neptune else QUALITY):
+    if not isinstance(s["quality_type"], str) or s["quality_type"] not in (resolve.CURA512_PRINTERS[printer]["profiles"] if neptune else QUALITY):
         raise Refused(400, "quality_type")
     user = {}
     for k, v in s.items():
@@ -186,7 +190,8 @@ AXIS = {axis: re.compile(rb"\b" + axis + rb"(-?\d+(?:\.\d+)?)") for axis in (b"X
 
 def outside_build_volume(gcode, bed=(BED_X, BED_Y, 285.0)):
     """The first move of the layers that leaves the printer's build volume (Workhorse 0..280 x
-    0..280 x 0..285 mm, Neptune 3 Pro 0..235 x 0..235 x 0..280), or None."""
+    0..280 x 0..285 mm, Neptune 3 Pro 0..235 x 0..235 x 0..280, Neptune 4 Plus 0..330 x 0..330 x
+    0..387), or None."""
     first = gcode.find(b"\n;LAYER:")
     last = gcode.rfind(b"\n;TIME_ELAPSED:")
     if first < 0 or last < first:
@@ -228,8 +233,9 @@ def resolved(quality, user):
     if r is None:
         user = dict(user)
         material = user.pop("__material", "polylite_pla")
-        if user.pop("__printer", "workhorse") == "neptune3pro":
-            r = resolve.resolve_neptune(quality, gl_user=user, ex_user=user)
+        printer = user.pop("__printer", "workhorse")
+        if printer in resolve.CURA512_PRINTERS:
+            r = resolve.resolve_cura512(printer, quality, gl_user=user, ex_user=user)
         else:
             r = resolve.resolve(quality, gl_user=user, ex_user=user, material_id=material)
         if len(_resolved) > 64:
@@ -259,8 +265,8 @@ def slice_plate(stl, quality, user, timings, model_name=None):
     r = resolved(quality, user)
     timings["resolve"] = time.time() - t
     engine = printer_of(user).get("engine")  # None: the Workhorse's 4.13.2 (run.ENGINE)
-    # The school start G-code heats the nozzle and bed itself. The Neptune's does not, so there the
-    # engine adds the heat-up lines in front, like Cura 5.12 decides for that start G-code.
+    # The school start G-code heats the nozzle and bed itself. For the Neptunes run.slice_file decides
+    # like Cura 5.12 from each start G-code (the 3 Pro's needs heat lines in front, the 4 Plus's not).
     overrides = {} if engine else {"material_bed_temp_prepend": "False", "material_print_temp_prepend": "False"}
     with tempfile.TemporaryDirectory() as tmp:
         model = os.path.join(tmp, mesh_file_name(model_name))

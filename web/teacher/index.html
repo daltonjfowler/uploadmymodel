@@ -102,12 +102,11 @@
         Temperatures and speeds come from LulzBot's own profile for each one.</p>
 
       <h2>Printers students may pick</h2>
-      <label class="limit-row">
-        <input type="checkbox" id="printerNeptune">
-        <span>Elegoo Neptune 3 Pro too (0.4 mm nozzle, Generic PLA 1.75 mm, Dalton's own Cura profiles)</span>
-      </label>
-      <p class="note">The LulzBot TAZ Workhorse is always on. With this ticked, students get a Printer choice and the
-        Neptune's smaller bed (235 × 235 mm). Neptune files end in <strong>-n3pro</strong>: never put one in a Workhorse.</p>
+      <!-- One box per extra printer (teacher.js, from shared/settings.js PRINTERS). -->
+      <div id="printers" class="material-checks"></div>
+      <p class="note">The LulzBot TAZ Workhorse is always on. With another printer ticked, students get a Printer
+        choice and that printer's bed. Neptune files end in <strong>-n3pro</strong> or <strong>-n4plus</strong>: never
+        put one in a Workhorse, or in the other Neptune.</p>
 
       <h2>Copy to the printer over USB</h2>
       <label class="limit-row">

@@ -29,4 +29,8 @@ ok = check("workhorse high_detail", resolve.resolve("high_detail"), "resolved_hd
 # same model (res512/SOURCE.md).
 for profile in resolve.NEPTUNE_PROFILES:
     ok = check(profile, resolve.resolve_neptune(profile), f"resolved_{profile}_512.json") and ok
+# Elegoo Neptune 4 Plus (a friend's printer): his miniature profile in profiles/neptune4plus/, checked
+# against his own Cura 5.10.2 G-code (speeds per line type, temperatures, fan, retraction, start/end).
+for profile in resolve.N4PLUS_PROFILES:
+    ok = check(profile, resolve.resolve_cura512("neptune4plus", profile), f"resolved_{profile}_512.json") and ok
 sys.exit(0 if ok else 1)

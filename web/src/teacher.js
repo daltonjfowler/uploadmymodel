@@ -4,7 +4,7 @@
 
 import './style.css';
 import {
-  CLASS_DEFAULTS, DEFAULT_CLASS_CONFIG, MATERIALS, MAX_CLASS_MESSAGE, PRINT_LIMITS, SETTINGS, formatMinutes, qualitiesFor, summarize,
+  CLASS_DEFAULTS, DEFAULT_CLASS_CONFIG, MATERIALS, MAX_CLASS_MESSAGE, PRINTERS, PRINT_LIMITS, SETTINGS, formatMinutes, qualitiesFor, summarize,
 } from '../../shared/settings.js';
 import { $, el } from './dom.js';
 import { initThemeButton } from './theme.js';
@@ -137,7 +137,7 @@ function renderRows() {
     max.append(o);
   }
   $('#usbCopy').checked = config.usbCopy !== false;
-  $('#printerNeptune').checked = (config.printers ?? DEFAULT_CLASS_CONFIG.printers).includes('neptune3pro');
+  renderPrinters();
   const allowed = config.materials ?? DEFAULT_CLASS_CONFIG.materials;
   $('#materials').innerHTML = '';
   for (const m of MATERIALS) {
@@ -163,10 +163,23 @@ $('#usbCopy').addEventListener('change', () => {
   config.usbCopy = $('#usbCopy').checked;
 });
 
-// The Workhorse is always allowed; this adds Dalton's Elegoo Neptune 3 Pro (2026-11-28).
-$('#printerNeptune').addEventListener('change', () => {
-  config.printers = $('#printerNeptune').checked ? ['workhorse', 'neptune3pro'] : ['workhorse'];
-});
+// The Workhorse is always allowed; a box for each other printer: Dalton's Elegoo Neptune 3 Pro
+// (2026-11-28) and his friend's Neptune 4 Plus (2026-12-04).
+function renderPrinters() {
+  const allowed = config.printers ?? DEFAULT_CLASS_CONFIG.printers;
+  $('#printers').innerHTML = '';
+  for (const p of PRINTERS.filter((x) => x.id !== 'workhorse')) {
+    const label = el('label', { class: 'limit-row' });
+    const box = el('input', { type: 'checkbox', id: `printer-${p.id}`, 'data-printer': p.id });
+    box.checked = allowed.includes(p.id);
+    box.addEventListener('change', () => {
+      const on = new Set(PRINTERS.filter((x) => x.id === 'workhorse' || document.querySelector(`[data-printer="${x.id}"]`)?.checked).map((x) => x.id));
+      config.printers = PRINTERS.map((x) => x.id).filter((id) => on.has(id));
+    });
+    label.append(box, el('span', {}, `${p.name} too (${p.toolHead}, ${p.material} ${p.filamentMm} mm, ${p.teacherNote}; bed ${p.bed.x} × ${p.bed.y} mm, files end in -${p.fileSuffix})`));
+    $('#printers').append(label);
+  }
+}
 
 $('#maxPrint').addEventListener('change', () => {
   config.maxPrintMinutes = Number($('#maxPrint').value);

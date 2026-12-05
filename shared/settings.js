@@ -53,9 +53,51 @@ export const NEPTUNE = {
   wallMm: 0.42, // Cura's line width for it: nozzle + 0.02
   usbCopy: false,
   arm: false,
+  // The CuraEngine 5.12 printers (engine/resolve.py CURA512_PRINTERS): the profile id goes to the
+  // slicer as quality_type, the material is always Generic PLA 1.75 mm, and the file name ends in
+  // -<fileSuffix> so a 1.75 mm file never goes into a 2.85 mm Workhorse by mistake.
+  engine: 'cura512',
+  fileSuffix: 'n3pro',
+  defaultQuality: 'neptune_everyday',
+  bedC: 70, // Generic PLA 60 °C + Elegoo's +10 (elegoo_neptune_3pro.def.json)
+  startText: 'Heat, home, two purge lines at the left edge',
+  endText: 'Retract, present the print, heaters off',
+  teacherNote: 'Dalton\'s own Cura profiles',
 };
 
-export const PRINTERS = [PRINTER, NEPTUNE];
+// Dalton's friend's printer (2026-12-04; Warhammer 40k minis and terrain). Cura 5.12's
+// elegoo_neptune_4plus (checked against the friend's own G-code: same start/end G-code, speeds per
+// line type, temperatures, accelerations) with two profiles written for it: Minis and Terrain.
+export const NEPTUNE4PLUS = {
+  id: 'neptune4plus',
+  name: 'Elegoo Neptune 4 Plus',
+  short: 'Neptune 4 Plus',
+  toolHead: '0.4 mm nozzle',
+  material: 'Generic PLA',
+  filamentMm: 1.75,
+  // Cura 5.12 elegoo_neptune_4plus.def.json: 330 × 330 × 387 with a 4 mm no-go border on every
+  // side (nozzle_disallowed_areas), so the margin is that plus the usual 5.
+  bed: { x: 330, y: 330, z: 387 },
+  edgeMarginMm: 9,
+  supportAngleDeg: 50,
+  wallMm: 0.42, // Cura's line width for it: nozzle + 0.02
+  usbCopy: false,
+  arm: false,
+  engine: 'cura512',
+  fileSuffix: 'n4plus',
+  defaultQuality: 'n4plus_minis',
+  bedC: 60, // both profiles
+  startText: 'Heat, home, one purge line at the front',
+  endText: 'Retract, wipe, present the print, heaters off',
+  teacherNote: 'Minis and Terrain profiles for Warhammer 40k',
+};
+
+export const PRINTERS = [PRINTER, NEPTUNE, NEPTUNE4PLUS];
+
+/** True for the printers CuraEngine 5.12 slices (the Neptunes): their own profiles, Generic PLA only. */
+export function isCura512(printerId) {
+  return printerById(printerId).engine === 'cura512';
+}
 
 export function printerById(id) {
   return PRINTERS.find((p) => p.id === id) ?? PRINTER;
@@ -153,6 +195,19 @@ export const QUALITIES = [
     layerMm: 0.08, firstLayerMm: 0.2, nozzleC: 210, firstLayerNozzleC: 210, fan: '100%', fanFullLayer: 3,
     blurb: 'Your fowler_minis_v1 profile. Very thin layers, slow, for miniatures. Takes a long time.',
   },
+  // Elegoo Neptune 4 Plus: two profiles written for Warhammer 40k minis and terrain
+  // (profiles/neptune4plus/umm_n4plus_*, engine/resolve.py N4PLUS_PROFILES). Numbers from
+  // resolve_cura512('neptune4plus', <id>).
+  {
+    id: 'n4plus_minis', printer: 'neptune4plus', curaName: 'umm_n4plus_minis', label: 'Minis',
+    layerMm: 0.08, firstLayerMm: 0.2, nozzleC: 205, firstLayerNozzleC: 210, fan: '100%', fanFullLayer: 3,
+    blurb: 'For miniatures: very thin 0.08 mm layers, slow outer walls, sturdy tree supports that snap off clean. Takes a long time.',
+  },
+  {
+    id: 'n4plus_terrain', printer: 'neptune4plus', curaName: 'umm_n4plus_terrain', label: 'Terrain',
+    layerMm: 0.2, firstLayerMm: 0.2, nozzleC: 210, firstLayerNozzleC: 215, fan: '100%', fanFullLayer: 3,
+    blurb: 'For terrain and big flat pieces: 0.2 mm layers at the printer\'s fast speeds. Several times quicker than Minis.',
+  },
 ];
 
 /** The layer heights (quality profiles) one printer offers. */
@@ -161,9 +216,9 @@ export function qualitiesFor(printerId) {
   return QUALITIES.filter((q) => (q.printer ?? 'workhorse') === id);
 }
 
-/** What a printer starts at: the Workhorse's class default, the Neptune's Everyday profile. */
+/** What a printer starts at: the Workhorse's class default, a Neptune's own default profile. */
 export function defaultQualityFor(printerId) {
-  return printerById(printerId).id === 'workhorse' ? CLASS_DEFAULTS.quality : 'neptune_everyday';
+  return printerById(printerId).defaultQuality ?? CLASS_DEFAULTS.quality;
 }
 
 export const INFILL_PATTERNS = [
@@ -196,7 +251,7 @@ export const SIMPLE_ADHESION = ['skirt', 'brim'];
 
 // Recommended shows these layer heights; Custom has all three (Fine detail is for the few who need it).
 // The Neptune's three are Dalton's own profiles: all three in Recommended.
-export const SIMPLE_QUALITIES = ['high_speed', 'standard', 'neptune_everyday', 'neptune_everyday_020', 'neptune_parts', 'neptune_minis'];
+export const SIMPLE_QUALITIES = ['high_speed', 'standard', 'neptune_everyday', 'neptune_everyday_020', 'neptune_parts', 'neptune_minis', 'n4plus_minis', 'n4plus_terrain'];
 
 export const WALL_CHOICES = [
   { id: 2, label: '2 walls (1.0 mm)', blurb: 'The class default.' },
@@ -283,7 +338,7 @@ export const SECTIONS = [
 // (High Detail matches the school G-code, docs/HARDWARE.md). The server never reads these: the
 // frozen profile files are the only source.
 export function lockedRows(settings) {
-  if (printerById(settings?.printer).id === 'neptune3pro') return neptuneLockedRows(settings);
+  if (isCura512(settings?.printer)) return neptuneLockedRows(settings);
   const q = qualityById(settings?.quality);
   const m = materialById(settings?.material);
   const [nozzle, first] = m.nozzle[q.id];
@@ -307,25 +362,26 @@ export function lockedRows(settings) {
   ];
 }
 
-// The Neptune's rows come from Dalton's Cura profiles and Elegoo's Cura 5.12 files.
+// A Neptune's rows come from its Cura profiles and Elegoo's Cura 5.12 files.
 function neptuneLockedRows(settings) {
-  const q = qualityById(settings?.quality, 'neptune3pro');
+  const p = printerById(settings?.printer);
+  const q = qualityById(settings?.quality, p.id);
   return [
   { section: 'Material', rows: [
     ['Filament', 'Generic PLA, 1.75 mm'],
     ['Nozzle temperature', `${q.nozzleC} °C (${q.firstLayerNozzleC} °C first layer)`],
-    ['Bed temperature', '70 °C'],
+    ['Bed temperature', `${p.bedC} °C`],
   ] },
   { section: 'Speed', rows: [
-    ['Print speed', `From your ${q.curaName} profile`],
+    ['Print speed', `From the ${q.curaName} profile`],
     ['First layer', 'Slow, so it sticks'],
   ] },
   { section: 'Cooling', rows: [
     ['Part fan', `Off on layer 1, ${q.fan} from layer ${q.fanFullLayer}`],
   ] },
   { section: 'Printer', rows: [
-    ['Start', 'Heat, home, two purge lines at the left edge'],
-    ['End', 'Retract, present the print, heaters off'],
+    ['Start', p.startText],
+    ['End', p.endText],
   ] },
   ];
 }
@@ -389,10 +445,10 @@ export function validateSettings(input) {
 export function toCuraOverrides(settings) {
   const s = { ...CLASS_DEFAULTS, ...settings };
   const supportOn = s.support !== 'none';
-  const neptune = s.printer === 'neptune3pro';
+  const neptune = isCura512(s.printer);
   const out = {
-    // The Neptune's profile goes by its id (container/server.py checks it against its own list).
-    quality_type: neptune ? qualityById(s.quality, 'neptune3pro').id : qualityById(s.quality).curaName.toLowerCase(),
+    // A Neptune's profile goes by its id (container/server.py checks it against that printer's list).
+    quality_type: neptune ? qualityById(s.quality, s.printer).id : qualityById(s.quality).curaName.toLowerCase(),
     wall_line_count: s.walls,
     infill_sparse_density: s.infillDensity,
     infill_pattern: s.infillPattern,
@@ -404,22 +460,22 @@ export function toCuraOverrides(settings) {
     adhesion_type: s.adhesion,
     material: neptune ? 'generic_pla_175' : materialById(s.material).id,
   };
-  // Only for the Neptune, so a Workhorse request is exactly what an older slicer expects.
-  if (neptune) out.printer = 'neptune3pro';
+  // Only for the Neptunes, so a Workhorse request is exactly what an older slicer expects.
+  if (neptune) out.printer = printerById(s.printer).id;
   return out;
 }
 
 /** Short summary for the settings header, like Cura's "Fine detail · 20% · Tree · Skirt". */
 export function summarize(settings) {
   const s = { ...CLASS_DEFAULTS, ...settings };
-  const neptune = s.printer === 'neptune3pro';
+  const neptune = isCura512(s.printer);
   const q = qualityById(s.quality, s.printer);
   let support = s.support === 'none' ? 'No support' : 'Tree support';
   if (s.support === 'everywhere') support += ' everywhere';
   if (s.support !== 'none' && s.supportAngle !== CLASS_DEFAULTS.supportAngle) support += ` ${s.supportAngle}°`;
   const adhesion = s.adhesion === 'none' ? 'No skirt' : byId(ADHESION_CHOICES, s.adhesion).label;
   const m = materialById(s.material);
-  if (neptune) return `Neptune · ${q.label} ${q.layerMm.toFixed(2)} mm · ${s.infillDensity}% · ${support} · ${adhesion}`;
+  if (neptune) return `${printerById(s.printer).short} · ${q.label} ${q.layerMm.toFixed(2)} mm · ${s.infillDensity}% · ${support} · ${adhesion}`;
   return `${m.suffix ? `${m.label.replace(/ \(.*\)$/, '')} · ` : ''}${q.layerMm.toFixed(2)} mm · ${s.infillDensity}% · ${support} · ${adhesion}`;
 }
 
@@ -463,8 +519,8 @@ export function safeNamePart(text, fallback = 'model', max = LIMITS.maxNameLengt
  * "student-model". Always plain letters, digits and dashes, and it always ends in ".gcode".
  */
 export function gcodeFileName(custom, student, model, material, printer) {
-  // Neptune files end in -n3pro: 1.75 mm G-code must never go into a 2.85 mm Workhorse by mistake.
-  const suffix = printerById(printer).id === 'neptune3pro' ? 'n3pro' : materialById(material).suffix;
+  // Neptune files end in -n3pro / -n4plus: 1.75 mm G-code must never go into a 2.85 mm Workhorse by mistake.
+  const suffix = printerById(printer).fileSuffix ?? materialById(material).suffix;
   const withSuffix = (base) => {
     if (!suffix || base.endsWith(`-${suffix}`)) return base;
     return `${base.slice(0, LIMITS.maxFileNameLength - suffix.length - 1).replace(/-$/, '')}-${suffix}`;

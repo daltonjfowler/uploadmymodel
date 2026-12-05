@@ -10,8 +10,11 @@ import unittest
 # Stand-ins for engine/resolve.py and engine/run.py, loaded before server.py imports them.
 fake_resolve = types.ModuleType("resolve")
 fake_resolve.resolve = lambda quality, gl_user=None, ex_user=None, material_id="polylite_pla": {}
-fake_resolve.resolve_neptune = lambda profile, gl_user=None, ex_user=None: {}
-fake_resolve.NEPTUNE_PROFILES = {"neptune_minis": None, "neptune_everyday": None, "neptune_everyday_020": None, "neptune_parts": None}
+fake_resolve.resolve_cura512 = lambda printer, profile, gl_user=None, ex_user=None: {}
+fake_resolve.CURA512_PRINTERS = {
+    "neptune3pro": {"profiles": {"neptune_minis": None, "neptune_everyday": None, "neptune_everyday_020": None, "neptune_parts": None}},
+    "neptune4plus": {"profiles": {"n4plus_minis": None, "n4plus_terrain": None}},
+}
 fake_run = types.ModuleType("run")
 fake_run.ENGINE = sys.executable  # server.py asks the engine for its version once; any program will do
 sys.modules["resolve"] = fake_resolve
@@ -187,6 +190,37 @@ class NeptuneSettingsTest(unittest.TestCase):
         g = b"\n;LAYER:0\nG1 X240 Y10 Z0.3 E1\n;TIME_ELAPSED:1\n"
         self.assertIsNone(server.outside_build_volume(g))
         self.assertIn("X240", server.outside_build_volume(g, server.PRINTERS["neptune3pro"]["bed"]))
+        self.assertIsNone(server.outside_build_volume(g, server.PRINTERS["neptune4plus"]["bed"]))
+
+
+class Neptune4PlusSettingsTest(unittest.TestCase):
+    """The Elegoo Neptune 4 Plus (a friend's printer): only its own profile, PLA 1.75 only, no extras."""
+
+    def settings(self, **change):
+        import json
+        s = dict(server.CLASS_DEFAULT_SETTINGS, printer="neptune4plus", quality_type="n4plus_minis")
+        s.pop("material", None)
+        s.update(change)
+        return json.dumps({k: v for k, v in s.items() if v is not None})
+
+    def test_its_profile_and_bed(self):
+        quality, user = server.check_settings(self.settings())
+        self.assertEqual((quality, user["__printer"], user["__material"]), ("n4plus_minis", "neptune4plus", "generic_pla_175"))
+        self.assertEqual(server.printer_of(user)["bed"], (330.0, 330.0, 387.0))
+        self.assertTrue(server.printer_of(user)["engine"])
+
+    def test_other_printers_profiles_are_refused(self):
+        import json
+        for bad in ({"quality_type": "neptune_everyday"}, {"quality_type": "standard"}, {"material": "polylite_pla"}):
+            with self.assertRaises(server.Refused):
+                server.check_settings(self.settings(**bad))
+        with self.assertRaises(server.Refused):  # and its profile is not the 3 Pro's
+            server.check_settings(json.dumps(dict(server.CLASS_DEFAULT_SETTINGS, printer="neptune3pro", quality_type="n4plus_minis")))
+
+    def test_no_arm_extras(self):
+        key = sorted(server.ARM_VALUES)[0]
+        with self.assertRaises(server.Refused):
+            server.check_settings(self.settings(**{key: server.ARM_VALUES[key][0]}))
 
 
 if __name__ == "__main__":

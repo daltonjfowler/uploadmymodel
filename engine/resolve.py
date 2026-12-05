@@ -334,6 +334,25 @@ NEPTUNE_PROFILES = {
     "neptune_everyday_020": ("qq_fowler", None, {"layer_height": "0.2"}),
     "neptune_parts": ("fowler_parts_v1", "0.15", {}),
 }
+# Elegoo Neptune 4 Plus (Dalton's friend's printer, 2026-12-04; he prints Warhammer 40k minis and
+# terrain): Cura 5.12's elegoo_neptune_4plus with two profiles written for it (profiles/neptune4plus/
+# umm_n4plus_*). The friend's own profile (Neptune4Plus_PLA_Miniature_0.08_*, read from his G-code)
+# stays there as the record the machine side was checked against; Dalton asked for better settings
+# ("he constantly breaks his printer"): its 1.2 mm tree branches were the likely cause. No quality
+# layer ("not_supported"), so every value is the definition's or the profile's.
+N4PLUS_PROFILES_DIR = os.environ.get("N4PLUS_PROFILES", os.path.join(HERE, "..", "profiles", "neptune4plus"))
+N4PLUS_PROFILES = {
+    "n4plus_minis": ("umm_n4plus_minis", None, {}),
+    "n4plus_terrain": ("umm_n4plus_terrain", None, {}),
+}
+# The printers CuraEngine 5.12 slices (shared/settings.js PRINTERS with engine 'cura512'): Cura
+# machine id, its 0.4 mm nozzle variant file, the profile folder and the profiles (id -> as above).
+CURA512_PRINTERS = {
+    "neptune3pro": {"machine": NEPTUNE_MACHINE, "variant": "elegoo_neptune_3pro_0.40.inst.cfg",
+                    "profiles_dir": NEPTUNE_PROFILES_DIR, "profiles": NEPTUNE_PROFILES},
+    "neptune4plus": {"machine": "elegoo_neptune_4plus", "variant": "elegoo_neptune_4plus_0.40.inst.cfg",
+                     "profiles_dir": N4PLUS_PROFILES_DIR, "profiles": N4PLUS_PROFILES},
+}
 # Cura 5.12 XmlMaterialProfile.__material_settings_setting_map (only keys our material file has
 # matter, but keep the whole list so a new file cannot slip a key past us).
 MATERIAL_MAP_512 = {
@@ -389,20 +408,28 @@ def read_material_512(path, machine):
 
 def resolve_neptune(profile="neptune_everyday", gl_user=None, ex_user=None):
     """Every final setting value for one Neptune 3 Pro slice (Cura 5.12), same shape as resolve()."""
-    qc_name, layer, extra = NEPTUNE_PROFILES[profile]
+    return resolve_cura512("neptune3pro", profile, gl_user, ex_user)
+
+
+def resolve_cura512(printer, profile, gl_user=None, ex_user=None):
+    """Every final setting value for one slice on a CURA512_PRINTERS printer, same shape as resolve()."""
+    p = CURA512_PRINTERS[printer]
+    machine, profiles_dir = p["machine"], p["profiles_dir"]
+    qc_name, layer, extra = p["profiles"][profile]
     # The profile's own user-layer values first; the student's choices (never layer_height) on top.
     gl_user, ex_user = {**extra, **(gl_user or {})}, {**extra, **(ex_user or {})}
-    gprops, gmeta = load_definition(NEPTUNE_MACHINE, find_def_512)
+    gprops, gmeta = load_definition(machine, find_def_512)
     ext_id = gmeta["machine_extruder_trains"]["0"]
     eprops, _ = load_definition(ext_id, find_def_512)
 
-    g_qc = read_cfg(os.path.join(NEPTUNE_PROFILES_DIR, f"{qc_name}_global.inst.cfg"))
-    e_qc = read_cfg(os.path.join(NEPTUNE_PROFILES_DIR, f"{qc_name}_extruder.inst.cfg"))
+    g_qc = read_cfg(os.path.join(profiles_dir, f"{qc_name}_global.inst.cfg"))
+    e_qc = read_cfg(os.path.join(profiles_dir, f"{qc_name}_extruder.inst.cfg"))
+    # Only the Neptune 3 Pro has profiles on a quality layer (Elegoo's base files, res512/quality).
     g_quality = read_cfg(os.path.join(RES512, "quality", f"elegoo_layer_{layer}.inst.cfg")) if layer else {}
     e_quality = read_cfg(os.path.join(RES512, "quality", "pla", f"elegoo_pla_nozzle_0.40_layer_{layer}.inst.cfg")) if layer else {}
-    material, mat_meta = read_material_512(os.path.join(RES512, "materials", "generic_pla_175.xml.fdm_material"), NEPTUNE_MACHINE)
-    variant = read_cfg(os.path.join(RES512, "variants", "elegoo_neptune_3pro_0.40.inst.cfg"))
-    g_defchanges = {"extruders_enabled_count": "1"}  # Dalton's machine settings file
+    material, mat_meta = read_material_512(os.path.join(RES512, "materials", "generic_pla_175.xml.fdm_material"), machine)
+    variant = read_cfg(os.path.join(RES512, "variants", p["variant"]))
+    g_defchanges = {"extruders_enabled_count": "1"}  # the machine settings file of a one-nozzle printer
 
     def typed(d, props_a, props_b=None):
         out = {}

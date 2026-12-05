@@ -54,7 +54,7 @@ const bedX = (page) => page.evaluate(() => window.umm.viewer.printer.bed.x);
   check('chip names the Neptune', await page.$eval('#printerChip strong', (e) => e.textContent), 'Elegoo Neptune 3 Pro');
   check('chip says 1.75 mm PLA', await page.$eval('#printerChip small', (e) => e.textContent), '0.4 mm nozzle · Generic PLA 1.75 mm');
   check('layer heights are Dalton\'s profiles', await page.$$eval('.seg.quality button strong', (b) => b.map((x) => x.textContent)), ['Everyday', 'Everyday', 'Parts', 'Minis']);
-  check('summary says Neptune', /^Neptune · Everyday 0\.15 mm/.test(await page.$eval('.settings-summary', (e) => e.textContent)), true);
+  check('summary says Neptune', /^Neptune 3 Pro · Everyday 0\.15 mm/.test(await page.$eval('.settings-summary', (e) => e.textContent)), true);
   await page.click('.tabs [role=tab]:has-text("Custom")');
   check('Custom has the Printer section', await page.isVisible('.cat-head:has-text("Printer")'), true);
   check('greyed rows say 1.75 mm', await page.isVisible('.lockedrow:has-text("Generic PLA, 1.75 mm")'), true);
@@ -73,6 +73,24 @@ const bedX = (page) => page.evaluate(() => window.umm.viewer.printer.bed.x);
   await page.waitForTimeout(200);
   check('back on the 280 mm bed', await bedX(page), 280);
   check('Workhorse layer heights again', await page.$$eval('.seg.quality button strong', (b) => b.map((x) => x.textContent)), ['Fast', 'Standard']);
+  await ctx.close();
+}
+// The Elegoo Neptune 4 Plus (a friend's printer, 2026-12-04), next to the other two.
+{
+  const { ctx, page, sent } = await open(['workhorse', 'neptune3pro', 'neptune4plus']);
+  check('three printers to pick', await page.$$eval('.seg.printer button', (b) => b.map((x) => x.textContent)), ['Workhorse', 'Neptune 3 Pro', 'Neptune 4 Plus']);
+  await page.click('.seg.printer button:has-text("Neptune 4 Plus")');
+  await page.waitForTimeout(200);
+  check('4 Plus bed 330 mm', await bedX(page), 330);
+  check('chip names the 4 Plus', await page.$eval('#printerChip strong', (e) => e.textContent), 'Elegoo Neptune 4 Plus');
+  check('its two profiles', await page.$$eval('.seg.quality button strong', (b) => b.map((x) => x.textContent)), ['Minis', 'Terrain']);
+  check('summary says Neptune 4 Plus', /^Neptune 4 Plus · Minis 0\.08 mm/.test(await page.$eval('.settings-summary', (e) => e.textContent)), true);
+  await page.click('#sample');
+  await page.fill('.name-field input[autocomplete="given-name"]', 'Dalton');
+  check('file name ends in -n4plus', /-n4plus\.gcode$/.test(await page.$eval('#fileNamePreview', (e) => e.textContent)), true);
+  await page.click('#action button.primary');
+  await page.waitForSelector('#action .result.ok', { timeout: 20000 });
+  check('slice sends the 4 Plus and its profile', [sent()?.printer, sent()?.quality], ['neptune4plus', 'n4plus_minis']);
   await ctx.close();
 }
 
@@ -106,6 +124,28 @@ if (key && /127\.0\.0\.1|localhost/.test(root)) {
     const xs = [...text.matchAll(/^G[01] .*X(-?[\d.]+)/gm)].map((m) => Number(m[1]));
     check('every X inside the 235 mm bed', Math.max(...xs) <= 235 && Math.min(...xs) >= 0, true);
     await ctx.close();
+    // And one real Neptune 4 Plus slice (the friend's miniature profile).
+    const put4 = await api('api/teacher/class', { method: 'PUT', body: JSON.stringify({ ...config, printers: ['workhorse', 'neptune4plus'] }) });
+    check('teacher allows the 4 Plus', put4.status, 200);
+    const four = await open(null, { mockSlice: false });
+    await four.page.click('.seg.printer button:has-text("Neptune 4 Plus")');
+    await four.page.waitForTimeout(200);
+    await four.page.click('#sample').catch(() => {});
+    await four.page.fill('.name-field input[autocomplete="given-name"]', 'Dalton');
+    await four.page.click('#action button.primary');
+    await four.page.waitForSelector('#previewCard:not([hidden]), #action .advice.warn', { timeout: 300000 });
+    check('real 4 Plus slice worked', await four.page.$eval('#action .advice.warn', (e) => e.textContent).catch(() => null), null);
+    const [d4] = await Promise.all([four.page.waitForEvent('download'), four.page.click('#action button.primary')]);
+    check('file name ends in -n4plus', /-n4plus\.gcode$/.test(d4.suggestedFilename()), true);
+    const t4 = readFileSync(await d4.path(), 'utf8');
+    check('for the 4 Plus', /;TARGET_MACHINE\.NAME:ELEGOO NEPTUNE 4 Plus/.test(t4), true);
+    check('0.08 mm layers', /^;Layer height: 0\.08$/m.test(t4), true);
+    check('its start heats itself (no extra heat lines in front)', /;Generated with Cura_SteamEngine 5\.12\.0\r?\n;ELEGOO NEPTUNE 4 PLUS/.test(t4), true);
+    check('bed 60 °C, nozzle 210 °C first layer', /^M190 S60 ;Wait/m.test(t4) && /^M109 S210 ;Wait/m.test(t4), true);
+    check('end presents the print at Y325', /^G1 X0 Y325 ;Present print$/m.test(t4), true);
+    const x4 = [...t4.matchAll(/^G[01] .*X(-?[\d.]+)/gm)].map((m) => Number(m[1]));
+    check('every X inside the 330 mm bed', Math.max(...x4) <= 330 && Math.min(...x4) >= 0, true);
+    await four.ctx.close();
   } finally {
     const back = await api('api/teacher/class', { method: 'PUT', body: JSON.stringify(config) });
     check('class setup put back', back.status, 200);

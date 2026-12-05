@@ -13,6 +13,13 @@ the Windows install, `C:\Program Files\UltiMaker Cura 5.12.0\share\cura\resource
 | `quality/pla/elegoo_pla_nozzle_0.40_layer_0.10/0.15/0.20.inst.cfg` | `quality/elegoo/base/pla/nozzle_0_40/` |
 | `materials/generic_pla_175.xml.fdm_material` | `materials/` |
 
+Added 2026-12-04 for the **Elegoo Neptune 4 Plus** (a friend of Dalton's), copied the same way:
+
+| here | in Cura's resources |
+| --- | --- |
+| `definitions/elegoo_neptune_4.def.json`, `elegoo_neptune_4plus.def.json` | `definitions/` |
+| `variants/elegoo_neptune_4plus_0.40.inst.cfg` | `variants/elegoo/elegoo_neptune_4plus/` |
+
 The slicer container takes CuraEngine 5.12.0 from the official Linux release,
 `UltiMaker-Cura-5.12.0-linux-X64.AppImage` (sha256
 `d1e3bb834eb5481afbf2b9fea0bab1a3d4d6c980058c0cb6a63b5e2230336802`), see `container/Dockerfile`.
@@ -29,6 +36,27 @@ made of the same model (`Desktop\cura_profiles_claude_tweaks\EN3PRO_Short Makeup
 same bounds, same speed on every line type, same temperatures, same fan steps, start and end G-code
 identical, print time 42306 s vs 42319 s, filament 32.0137 m vs 32.0135 m. About 0.15% of the lines
 differ, all in path order, not in settings.
+
+## Neptune 4 Plus: checked against the friend's G-code
+
+The friend's profile (`profiles/neptune4plus/Neptune4Plus_PLA_Miniature_0.08_*.inst.cfg`) is the
+settings block at the end of his own G-code of a miniature (Cura 5.10.2, `;SETTING_3` lines),
+written out unchanged. Its model was not sent, so `resolve.resolve_cura512("neptune4plus",
+"n4plus_minis")` + CuraEngine 5.12.0 sliced two test models (a mushroom and a T that needs supports)
+and the line types were compared with his file: the same speed on every line type (walls 18/25,
+infill 35, top/bottom 22, support 30, interface 20, first layer 15 mm/s), the same temperatures
+(210 then 205, bed 60), accelerations (500 first layer, 2000 walls, 4000), retraction (0.8 mm at
+40 mm/s, 0.2 mm hop), fan (full from layer 2) and the same start and end G-code (end `G1 X0 Y325`:
+Cura 5's formatter works out `Y{machine_depth - 5}`, engine/run.py `expand`). Not checked: the same
+model in both, so print time and path order could not be compared.
+
+That check proves the machine side (definition, start/end G-code, the engine's heat-up rule). The
+profiles students get are NOT his: Dalton asked for better ones ("he constantly breaks his
+printer"; he prints Warhammer 40k minis and terrain). `profiles/neptune4plus/umm_n4plus_minis_*`
+(0.08 mm, first layer 0.2) and `umm_n4plus_terrain_*` (0.2 mm, Elegoo-like speeds) were written for
+this site. The main changes from his: tree branches 3-4 mm instead of 1.2 mm (thin branches get
+knocked over, the print turns to spaghetti or a blob round the nozzle), 2 support walls, travel
+avoids supports, a higher Z hop, a 0.2 mm first layer, slow outer walls only. Not test-printed.
 
 ## License
 

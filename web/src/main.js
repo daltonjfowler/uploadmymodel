@@ -2283,7 +2283,7 @@ function syncMaterialChip() {
     else {
       facts.innerHTML = '';
       for (const [k, v] of [['Printer', p.name], ['Tool head', p.toolHead], ['Filament', `${p.filamentMm} mm ${p.material}`],
-        ['Build size', `${p.bed.x} × ${p.bed.y} × ${p.bed.z} mm`], ['File goes by', 'the printer\'s own card (the file name ends in -n3pro)']]) {
+        ['Build size', `${p.bed.x} × ${p.bed.y} × ${p.bed.z} mm`], ['File goes by', `the printer's own card (the file name ends in -${p.fileSuffix})`]]) {
         const tr = el('tr');
         tr.append(el('td', {}, k), el('td', {}, v));
         facts.append(tr);

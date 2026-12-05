@@ -23,14 +23,38 @@ def school_start_end():
     return start, end
 
 
-def expand(template, g, e, mat):
-    """Cura's GcodeStartEndFormatter: {key} from extruder 0, else global; unknown keys stay as {key}."""
+def _typed(v):
+    """A flat setting string as the value Cura 5's formatter would compute with (330 -> int 330)."""
+    if re.fullmatch(r"-?\d+", v):
+        return int(v)
+    if re.fullmatch(r"-?\d*\.\d+(e-?\d+)?", v):
+        return float(v)
+    return {"True": True, "False": False}.get(v, v)
+
+
+def expand(template, g, e, mat, expressions=False):
+    """Cura's GcodeStartEndFormatter: {key} from extruder 0, else global; unknown keys stay as {key}.
+    `expressions` (Cura 5, the CuraEngine 5.12 printers): a {...} that is not a key is worked out as
+    a sum over the settings, like the Neptune 4's end G-code `Y{machine_depth - 5}` -> Y325. One
+    that does not work out (or names an unknown setting) stays as it is, as in Cura."""
     tokens = dict(g)
     tokens.update(e)
     tokens.update({"material_brand": mat["brand"], "material_name": mat["name"], "material_type": mat["material"],
                    "print_bed_temperature": g["material_bed_temperature"], "print_temperature": e["material_print_temperature"],
                    "travel_speed": g["speed_travel"]})
-    return re.sub(r"\{([^{}]+)\}", lambda m: tokens.get(m.group(1).strip(), m.group(0)), template)
+
+    def one(m):
+        key = m.group(1).strip()
+        if key in tokens or not expressions:
+            return tokens.get(key, m.group(0))
+        names = set(re.findall(r"[A-Za-z_][A-Za-z0-9_]*", key))
+        if not names <= set(tokens) or not re.fullmatch(r"[A-Za-z0-9_+\-*/(). ]+", key):
+            return m.group(0)
+        try:
+            return str(eval(key, {"__builtins__": {}}, {n: _typed(tokens[n]) for n in names}))
+        except Exception:
+            return m.group(0)
+    return re.sub(r"\{([^{}]+)\}", one, template)
 
 
 def flat_def(name, values, extruder_id=None):
@@ -52,7 +76,21 @@ def slice_file(r, model, out, overrides=None, workdir=None, timeout=None, engine
     if os.environ.get("USE_GOLDEN_START") == "1":
         start, end = school_start_end()
     else:
-        start, end = expand(g["machine_start_gcode"], g, e, r["material"]), expand(g["machine_end_gcode"], g, e, r["material"])
+        cura5 = engine is not None  # the CuraEngine 5.12 printers: Cura 5's formatter works out sums
+        if cura5:
+            # Cura 5.12 StartSliceJob: the engine adds its own heat-up lines in front only when the
+            # start G-code (comments taken out) does not set that temperature itself. The Neptune 3
+            # Pro's does not (heat lines added); the Neptune 4 Plus's does (M190 S{...}, M109 S{...}).
+            raw = re.sub(r";.+?(\n|$)", "\n", g["machine_start_gcode"])
+            bed = ["material_bed_temperature", "material_bed_temperature_layer_0"]
+            hot = ["material_print_temperature", "material_print_temperature_layer_0", "default_material_print_temperature",
+                   "material_initial_print_temperature", "material_final_print_temperature", "material_standby_temperature",
+                   "print_temperature"]
+            for key, names in (("material_bed_temp_prepend", bed), ("material_print_temp_prepend", hot)):
+                if g.get(key) == "True":
+                    g[key] = "True" if re.search(r"\{(%s)(,\s?\w+)?\}" % "|".join(names), raw) is None else "False"
+        start = expand(g["machine_start_gcode"], g, e, r["material"], expressions=cura5)
+        end = expand(g["machine_end_gcode"], g, e, r["material"], expressions=cura5)
     g["machine_start_gcode"], g["machine_end_gcode"] = start, end
     for k, v in overrides.items():
         g[k] = v
