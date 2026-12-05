@@ -62,15 +62,16 @@ COPY --from=appimage /out/bin /opt/curaengine
 COPY --from=appimage /out/resources /opt/cura/resources
 COPY --from=appimage512 /out512 /opt/curaengine512
 COPY --chmod=755 container/run-engine-512.sh /opt/curaengine512/run-engine
-# OMP_NUM_THREADS=1: the container has 1 vCPU, but the engine sees the host's cores and starts a
-# thread per core, which fight over it. Benchy with tree supports: 16.0 s instead of 17.3 s, same G-code.
+# OMP_NUM_THREADS=2: the container has 2 vCPU (wrangler.jsonc), but the engine sees the host's cores and
+# starts a thread per core, which fight over them (1 vCPU: 16.0 s instead of 17.3 s for a Benchy). Keep it
+# equal to the vCPUs.
 ENV LD_LIBRARY_PATH=/opt/curaengine \
     CURA_ENGINE=/opt/curaengine/CuraEngine \
     CURA_RESOURCES=/opt/cura/resources \
     CURA_ENGINE_512=/opt/curaengine512/run-engine \
     RES_OVERLAY= \
     PYTHONUNBUFFERED=1 \
-    OMP_NUM_THREADS=1
+    OMP_NUM_THREADS=2
 # The engine must answer, or the image is broken.
 RUN /opt/curaengine/CuraEngine help 2>&1 | grep -q "Cura_SteamEngine version 4.13.2"
 RUN /opt/curaengine512/run-engine help 2>&1 | grep -q "Cura_SteamEngine version 5.12.0"

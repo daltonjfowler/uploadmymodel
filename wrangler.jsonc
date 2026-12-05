@@ -24,18 +24,18 @@
   ],
   // Secrets: TEACHER_SESSION_KEY signs teacher sessions; TEACHER_KEY (+ _2) is the old shared key, still
   // accepted until deleted. npx wrangler secret put <NAME>, value piped in, never typed on the command line.
-  // The slicer: CuraEngine 4.13.2 in a container (container/README.md). 1 vCPU / 3 GiB is the
-  // smallest custom size (Cloudflare needs 3 GiB per vCPU; slicing itself peaks at ~300 MiB on the
-  // biggest plate): a supported Benchy in about 16 s, five times faster than basic (79 s). More
-  // vCPUs barely help (tree supports run on one core: 4 vCPU = 14 s). CPU bills only while
-  // slicing; memory while awake. Sleeps after 1 min without work (server.py must exit on SIGTERM
+  // The slicer: CuraEngine 4.13.2 + 5.12 in a container (container/README.md). 2 vCPU / 6 GiB (Dalton
+  // 2026-12-05, was 1 vCPU / 3 GiB; Cloudflare needs 3 GiB per vCPU, slicing itself peaks at ~300 MiB):
+  // measured locally with OMP_NUM_THREADS = vCPUs, 500k triangles: Workhorse 14.2 s -> 10.6 s, with
+  // supports 18.4 -> 14.7, Neptune 4 Plus Minis 117 -> 77. 4 vCPU added little (9.4 / 12.0 / 69) for
+  // twice the memory: much of a slice runs on one core. CPU bills only while slicing; memory while awake. Sleeps after 1 min without work (server.py must exit on SIGTERM
   // for that), and only the teacher's open slicing window lets work in.
   "containers": [
     {
       "class_name": "SlicerContainer",
       "image": "./container/Dockerfile",
       "image_build_context": ".",
-      "instance_type": { "vcpu": 1, "memory_mib": 3072, "disk_mb": 4000 },
+      "instance_type": { "vcpu": 2, "memory_mib": 6144, "disk_mb": 4000 },
       "max_instances": 3 // SLICERS in src/index.js (2) + 1 for the old cf-singleton-container name (see there)
     }
   ],

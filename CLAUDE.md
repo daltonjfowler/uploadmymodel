@@ -60,7 +60,8 @@ Container skeleton (`Desktop\uploadmylaser\uploadmylaser`).
   `engine/run.py` slices with CuraEngine. `engine/test_resolve.py` checks against the reference.
 - `container/`: the slicer service (CuraEngine 4.13.2 from the official AppImage + resolver +
   `server.py`). LIVE since 2026-09-26 as a Cloudflare Container (`src/index.js` SlicerContainer,
-  `wrangler.jsonc`: 1 vCPU / 3 GiB, max 2, sleepAfter 2m). `npm run deploy` rebuilds and pushes
+  `wrangler.jsonc`: 2 vCPU / 6 GiB since 2026-12-05 (was 1 / 3), 2 slicers, sleepAfter 1m; `OMP_NUM_THREADS` in
+  the Dockerfile must equal the vCPUs). `npm run deploy` rebuilds and pushes
   the image when it changes. Locally the Worker uses `SLICER_URL` (`.dev.vars`) instead, and
   `npm run dev` runs with `--enable-containers=false` (Windows cannot run containers in wrangler).
   Container time costs money: never loosen the class gate or the rate limits.
