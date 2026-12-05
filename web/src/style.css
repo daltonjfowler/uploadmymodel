@@ -172,10 +172,15 @@ button.linkbtn:hover:not(:disabled) { color: var(--accent); background: none; }
 .profile-tag.changed { background: var(--warn-soft); color: var(--warn); }
 .chev { color: var(--muted); font-size: .8rem; }
 
-.seg { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 3px; background: var(--card2); border: 1px solid var(--line); border-radius: 9px; padding: 3px; }
-.seg button { border: 0; background: none; border-radius: 6px; padding: 6px 4px; color: var(--muted); font-weight: 600; }
-.seg button.on { background: var(--card); color: var(--ink); box-shadow: var(--shadow); }
-.seg button:hover:not(.on) { background: var(--card); }
+/* Dalton 2026-12-05 (phone, dark): which one is picked must be obvious at a glance. Every choice looks
+   like a button (its own edge); the picked one is orange: tinted, a thick orange edge (inset shadow, so
+   it does not change the size), orange bold text. The Recommended | Custom | ... tabs are solid orange. */
+.seg { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 4px; background: var(--card2); border: 1px solid var(--line); border-radius: 9px; padding: 4px; }
+.seg button { border: 1px solid var(--line); background: var(--card); border-radius: 6px; padding: 6px 4px; color: var(--ink); font-weight: 600; }
+.seg button.on { background: var(--accent-soft); border-color: var(--accent); box-shadow: inset 0 0 0 1px var(--accent); color: var(--accent); font-weight: 750; }
+.seg button:hover:not(.on):not(:disabled) { background: var(--accent-soft); border-color: var(--accent-line); }
+.seg button.on:hover:not(:disabled) { background: var(--accent-soft); border-color: var(--accent); }
+.seg.tabs button.on, .seg.tabs button.on:hover:not(:disabled) { background: var(--accent); border-color: var(--accent); box-shadow: none; color: var(--accent-ink); }
 .seg.tabs { margin: 0 12px 8px; }
 /* Recommended | Custom | Assistant to the Regional Manager: the long one gets more room and wraps. */
 .seg.tabs.three { grid-auto-flow: row; grid-template-columns: 1fr 1fr 1.7fr; align-items: stretch; }
@@ -195,12 +200,11 @@ button.linkbtn:hover:not(:disabled) { color: var(--accent); background: none; }
 .pause-ctl input { width: 72px; padding: 4px 6px; border: 1px solid var(--line); border-radius: 6px; background: var(--card); }
 .pause-ctl .unit { color: var(--muted); font-size: .85rem; }
 .seg.placement button, .seg.adhesion button { font-size: .85rem; padding: 6px 4px; }
-.seg.placement button.on, .seg.adhesion button.on { outline: 2px solid var(--accent); outline-offset: -2px; }
 .sub-setting { display: grid; gap: 2px; }
 .sub-label { font-size: .85rem; font-weight: 600; }
 .seg.quality button { display: grid; gap: 1px; padding: 7px 4px; }
 .seg.quality button small { font-weight: 500; font-size: .75rem; color: var(--muted); }
-.seg.quality button.on { outline: 2px solid var(--accent); outline-offset: -2px; }
+.seg.quality button.on small { color: var(--accent); font-weight: 600; }
 
 .settings-body { overflow: auto; padding: 2px 12px 8px; display: flex; flex-direction: column; gap: 12px; min-height: 0; }
 .settings-body > * { flex: none; }

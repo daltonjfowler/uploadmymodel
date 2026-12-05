@@ -366,9 +366,9 @@ export class SettingsPanel extends EventTarget {
     // lives in Custom (if a student picked it there, it shows here too).
     const quality = this.block(body, 'Print quality', defOf('quality'));
     if (this.isLocked('quality')) quality.append(this.lockedLine('quality'));
-    const seg = el('div', { class: 'seg quality' });
+    const seg = el('div', { class: 'seg quality', role: 'radiogroup', 'aria-label': 'Print quality' });
     for (const opt of qualitiesFor(s.printer).filter((o) => SIMPLE_QUALITIES.includes(o.id) || o.id === s.quality)) {
-      const b = el('button', { type: 'button', class: s.quality === opt.id ? 'on' : '' });
+      const b = el('button', { type: 'button', role: 'radio', 'aria-checked': String(s.quality === opt.id), class: s.quality === opt.id ? 'on' : '' });
       b.innerHTML = `<strong>${esc(opt.label)}</strong><small>${opt.layerMm.toFixed(2)} mm</small>`;
       b.addEventListener('click', () => this.set('quality', opt.id));
       this.hintOn(b, opt.label, `${opt.layerMm.toFixed(2)} mm layers. ${opt.blurb}`);
