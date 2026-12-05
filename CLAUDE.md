@@ -142,15 +142,16 @@ Container skeleton (`Desktop\uploadmylaser\uploadmylaser`).
   CuraEngine 5.12 needs GCC 13's libstdc++. Tests: `test/neptune.test.mjs`, `test/browser/neptune.test.mjs`.
 - Elegoo Neptune 4 Plus (Dalton's friend's printer, 2026-12-04; shared/settings.js `NEPTUNE4PLUS`): a
   third printer, the same kind as the 3 Pro (`engine: 'cura512'`; `isCura512()` instead of checking the
-  3 Pro's id; `engine/resolve.py CURA512_PRINTERS` + `resolve_cura512(printer, profile)`). Two profiles
-  written for him (Warhammer 40k): `n4plus_minis` (0.08 mm) and `n4plus_terrain` (0.2 mm),
+  3 Pro's id; `engine/resolve.py CURA512_PRINTERS` + `resolve_cura512(printer, profile)`). Three profiles
+  written for him (Warhammer 40k): `n4plus_standard` (0.16 mm, everyday prints), `n4plus_minis`
+  (0.08 mm, the default) and `n4plus_terrain` (0.2 mm),
   `profiles/neptune4plus/umm_n4plus_*`. His own Neptune4Plus_PLA_Miniature_0.08 (read from his G-code's
   settings block) stays in that folder as a record only: Dalton called it bad (1.2 mm tree branches).
   Bed 330 x 330 x 387 with a 4 mm no-go border (edge margin 9), files end in
   `-n4plus`, its own teacher-page box. Its start G-code heats itself, so `engine/run.py` decides the
   engine's heat-up lines like Cura 5.12 (`material_*_temp_prepend` from the start G-code) and works out
   Cura 5 sums like `Y{machine_depth - 5}` (only for the 5.12 printers). Checked against his G-code:
-  engine/res512/SOURCE.md. Reference `engine/reference/resolved_n4plus_minis_512.json`.
+  engine/res512/SOURCE.md. References `engine/reference/resolved_n4plus_*_512.json`.
 - Use this app's own KV namespace when one is added. Never reuse uploadmycode's or uploadmylaser's.
 
 ## Commands

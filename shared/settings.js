@@ -67,7 +67,7 @@ export const NEPTUNE = {
 
 // Dalton's friend's printer (2026-12-04; Warhammer 40k minis and terrain). Cura 5.12's
 // elegoo_neptune_4plus (checked against the friend's own G-code: same start/end G-code, speeds per
-// line type, temperatures, accelerations) with two profiles written for it: Minis and Terrain.
+// line type, temperatures, accelerations) with three profiles written for it: Standard, Minis and Terrain.
 export const NEPTUNE4PLUS = {
   id: 'neptune4plus',
   name: 'Elegoo Neptune 4 Plus',
@@ -89,7 +89,7 @@ export const NEPTUNE4PLUS = {
   bedC: 60, // both profiles
   startText: 'Heat, home, one purge line at the front',
   endText: 'Retract, wipe, present the print, heaters off',
-  teacherNote: 'Minis and Terrain profiles for Warhammer 40k',
+  teacherNote: 'Standard, Minis and Terrain profiles (Warhammer 40k)',
 };
 
 export const PRINTERS = [PRINTER, NEPTUNE, NEPTUNE4PLUS];
@@ -199,6 +199,12 @@ export const QUALITIES = [
   // (profiles/neptune4plus/umm_n4plus_*, engine/resolve.py N4PLUS_PROFILES). Numbers from
   // resolve_cura512('neptune4plus', <id>).
   {
+    // Dalton 2026-12-04: "a mode for standard prints" (everything that is not a mini or terrain).
+    id: 'n4plus_standard', printer: 'neptune4plus', curaName: 'umm_n4plus_standard', label: 'Standard',
+    layerMm: 0.16, firstLayerMm: 0.2, nozzleC: 210, firstLayerNozzleC: 215, fan: '100%', fanFullLayer: 3,
+    blurb: 'For everyday prints: 0.16 mm layers, a good balance of looks and speed.',
+  },
+  {
     id: 'n4plus_minis', printer: 'neptune4plus', curaName: 'umm_n4plus_minis', label: 'Minis',
     layerMm: 0.08, firstLayerMm: 0.2, nozzleC: 205, firstLayerNozzleC: 210, fan: '100%', fanFullLayer: 3,
     blurb: 'For miniatures: very thin 0.08 mm layers, slow outer walls, sturdy tree supports that snap off clean. Takes a long time.',
@@ -251,7 +257,7 @@ export const SIMPLE_ADHESION = ['skirt', 'brim'];
 
 // Recommended shows these layer heights; Custom has all three (Fine detail is for the few who need it).
 // The Neptune's three are Dalton's own profiles: all three in Recommended.
-export const SIMPLE_QUALITIES = ['high_speed', 'standard', 'neptune_everyday', 'neptune_everyday_020', 'neptune_parts', 'neptune_minis', 'n4plus_minis', 'n4plus_terrain'];
+export const SIMPLE_QUALITIES = ['high_speed', 'standard', 'neptune_everyday', 'neptune_everyday_020', 'neptune_parts', 'neptune_minis', 'n4plus_standard', 'n4plus_minis', 'n4plus_terrain'];
 
 export const WALL_CHOICES = [
   { id: 2, label: '2 walls (1.0 mm)', blurb: 'The class default.' },

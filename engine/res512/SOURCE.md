@@ -53,8 +53,8 @@ model in both, so print time and path order could not be compared.
 That check proves the machine side (definition, start/end G-code, the engine's heat-up rule). The
 profiles students get are NOT his: Dalton asked for better ones ("he constantly breaks his
 printer"; he prints Warhammer 40k minis and terrain). `profiles/neptune4plus/umm_n4plus_minis_*`
-(0.08 mm, first layer 0.2) and `umm_n4plus_terrain_*` (0.2 mm, Elegoo-like speeds) were written for
-this site. The main changes from his: tree branches 3-4 mm instead of 1.2 mm (thin branches get
+(0.08 mm, first layer 0.2), `umm_n4plus_terrain_*` (0.2 mm, Elegoo-like speeds) and
+`umm_n4plus_standard_*` (0.16 mm, for everyday prints, added the same day) were written for this site. The main changes from his: tree branches 3-4 mm instead of 1.2 mm (thin branches get
 knocked over, the print turns to spaghetti or a blob round the nozzle), 2 support walls, travel
 avoids supports, a higher Z hop, a 0.2 mm first layer, slow outer walls only. Not test-printed.
 
