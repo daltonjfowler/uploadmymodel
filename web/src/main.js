@@ -18,6 +18,8 @@ import { meshHealth } from './mesh-health.js';
 import { closeHolesIfBetter } from './mesh-repair.js';
 import { PLANE_DIRS, planeAlong } from './plane-cut.js';
 import { PrinterUsb, cardLines, sdName } from './printer-usb.js';
+import { DaVinciUsb } from './davinci-usb.js';
+import { make3w } from './xyz3w.js';
 import { clearPlate, loadPlate, savePlate } from './plate-store.js';
 import { SettingsPanel } from './settings-panel.js';
 import { splitParts } from './split.js';
@@ -34,6 +36,8 @@ let slicing = { engine: false, open: false, until: null };
 // Copy to the printer's SD card over USB: { state: 'idle' | 'working' | 'done' | 'error', ... }.
 let usb = { state: 'idle' };
 let usbAbort = null;
+let dv = { state: 'idle' }; // sending to the da Vinci over USB (davinciBox)
+let dvAbort = null;
 async function refreshSlicing() {
   try {
     const r = await fetch('/api/slicing', { cache: 'no-store' });
@@ -1911,6 +1915,7 @@ function renderAction() {
     }
     // USB copy is written and tested for the Workhorse only.
     if (panel.config.usbCopy !== false && panel.printer.usbCopy && 'serial' in navigator) card.append(usbBox());
+    if (panel.printer.xyzUsb) card.append(davinciBox());
     return;
   } else if (slice.state === 'error') {
     card.append(el('p', { class: 'advice warn' }, slice.message));
@@ -1957,6 +1962,140 @@ function usbBox() {
   box.append(go);
   box.append(el('p', { class: 'note' }, "Or plug in the printer's USB cable and copy it straight onto the printer's SD card. It does not start the print: your teacher does that on the printer."));
   return box;
+}
+
+// ---- The XYZ da Vinci 1.0A (Evan's, built blind 2026-12-06) -----------------------------------------
+// Two ways onto it, both still to be tried on the real printer: the G-code on the SD card inside the
+// printer, printed from its Demo menu (how Dalton printed on it last year; Rick Carlino names the file
+// SAMPLE01.gcode), or sent over USB as a .3w file (davinci-usb.js), which starts the print at once.
+
+function davinciBox() {
+  const box = el('div', { class: 'usb-copy', id: 'dvBox' });
+  box.append(el('p', { class: 'note' }, 'da Vinci (being tested): its SD card is inside the printer, behind the side panel. '
+    + 'Save the file on that card as SAMPLE01.gcode, then print it from the printer\'s Demo menu. Or send it over USB below.'));
+  if (dv.state === 'working') {
+    box.append(el('p', { class: 'note', id: 'dvStatus' }, dv.status ?? 'Connecting…'));
+    box.append(el('progress', { id: 'dvBar', max: '1', value: String(dv.progress ?? 0), class: 'wide' }));
+    const cancel = el('button', { type: 'button', class: 'wide' }, 'Stop sending');
+    cancel.addEventListener('click', () => dvAbort?.abort());
+    box.append(cancel);
+    return box;
+  }
+  if (dv.state === 'done') box.append(el('p', { class: 'advice' }, dv.message));
+  if (dv.state === 'error') box.append(el('p', { class: 'advice warn' }, dv.message));
+  if (dv.details) {
+    const d = el('details', { class: 'usb-details' });
+    d.append(el('summary', {}, 'Details for Dalton'));
+    const pre = el('pre', { class: 'note' }, dv.details);
+    pre.style.cssText = 'max-height:14em;overflow:auto;white-space:pre-wrap;font-size:11px';
+    const copy = el('button', { type: 'button' }, 'Copy details');
+    copy.addEventListener('click', () => navigator.clipboard?.writeText(dv.details).then(() => { copy.textContent = 'Copied'; }, () => {}));
+    d.append(pre, copy);
+    box.append(d);
+  }
+  if ('serial' in navigator) {
+    const go = el('button', { type: 'button', class: 'wide' }, '🔌 Send to the da Vinci and print (USB, test)');
+    go.addEventListener('click', () => sendToDavinci());
+    box.append(go);
+  }
+  const save3w = el('button', { type: 'button', class: 'wide' }, '💾 Save as a .3w file (XYZware)');
+  save3w.addEventListener('click', () => saveThreeW());
+  box.append(save3w);
+  return box;
+}
+
+function paintDv() {
+  const status = $('#dvStatus');
+  if (status) status.textContent = dv.status;
+  const bar = $('#dvBar');
+  if (bar) bar.value = dv.progress ?? 0;
+}
+
+async function threeWOf(blob) {
+  const text = await blob.text();
+  return { file: await make3w(text), printTimeS: Number(/^; print_time = (\d+)/m.exec(text)?.[1]) || 0 };
+}
+
+async function saveThreeW() {
+  if (!slice.blob || slice.stale) return;
+  try {
+    const { file } = await threeWOf(slice.blob);
+    const url = URL.createObjectURL(new Blob([file], { type: 'application/octet-stream' }));
+    const a = el('a', { href: url, download: fileName().replace(/\.gcode$/i, '.3w') });
+    document.body.append(a);
+    a.click();
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 60000);
+  } catch (err) {
+    toast(err.message, { kind: 'warn' });
+  }
+}
+
+async function sendToDavinci() {
+  if (!slice.blob || slice.stale || dv.state === 'working') return;
+  const blob = slice.blob;
+  let packed;
+  try {
+    packed = await threeWOf(blob);
+  } catch (err) {
+    dv = { state: 'error', message: err.message };
+    renderAction();
+    return;
+  }
+  // Sending starts the print at once: the student says the printer is ready first. Cancel changes nothing.
+  if (!(await confirmDialog($('#davinciSendDialog')))) return;
+  if (slice.blob !== blob || slice.stale || dv.state === 'working') return; // changed meanwhile
+  let port;
+  try {
+    port = await navigator.serial.requestPort({});
+  } catch {
+    return; // no printer picked
+  }
+  const printer = new DaVinciUsb(port);
+  dvAbort = new AbortController();
+  dv = { state: 'working', status: 'Connecting to the da Vinci…', progress: 0 };
+  renderAction();
+  try {
+    await printer.open();
+    const who = await printer.hello();
+    dv.status = `Found ${who.name} (firmware ${who.firmware}). Checking it…`;
+    paintDv();
+    const st = await printer.status();
+    const cart = await printer.cartridge().catch(() => null);
+    if (cart) printer.note(`cartridge: ${cart.material}, ${cart.leftM ?? '?'} of ${cart.totalM ?? '?'} m left, chip says ${cart.nozzleC} / ${cart.bedC} °C`);
+    if (st.MCH_STATE) printer.note(`status: MCH_STATE ${st.MCH_STATE}, PRN_STATE ${st.PRN_STATE ?? '-'}, nozzle ${st.ET0 ?? '-'}, bed ${st.BT ?? '-'}`);
+    const t0 = Date.now();
+    const { unanswered, frames } = await printer.send(packed.file, {
+      printTimeS: packed.printTimeS,
+      signal: dvAbort.signal,
+      onProgress(done, total) {
+        dv.progress = done / total;
+        dv.status = `Sending: ${Math.round((done / total) * 100)}%`;
+        paintDv();
+      },
+    });
+    const s = Math.round((Date.now() - t0) / 1000);
+    dv = {
+      state: 'done',
+      message: `✓ Sent to the da Vinci in ${s} s.${cart?.leftM != null ? ` Cartridge: ${fmt(cart.leftM)} m left.` : ''} It should heat up and start printing. Stay with it for the first layer.`
+        + (unanswered ? ` (The printer did not answer ${unanswered} of ${frames} parts: if it does not start, send Dalton the details.)` : ''),
+      details: printer.log.join('\n'),
+    };
+  } catch (err) {
+    dv = err.name === 'AbortError'
+      ? { state: 'error', message: 'Stopped. Check the da Vinci\'s screen: if it says it is printing, cancel it there.', details: printer.log.join('\n') }
+      : { state: 'error', message: err.message, details: printer.log.join('\n') };
+    console.warn('da Vinci send failed', err, printer.log);
+  } finally {
+    dvAbort = null;
+    await printer.close();
+  }
+  if (slice.stale) {
+    const { state, message } = dv;
+    invalidateSlice();
+    toast(`${message} Your model changed meanwhile: slice again for a new file.`, { kind: state === 'error' ? 'warn' : 'info', timeout: 15000 });
+  }
+  renderAction();
 }
 
 function paintUsb() {
@@ -2074,13 +2213,14 @@ panel.addEventListener('armunlock', async (e) => {
 });
 
 function invalidateSlice() {
-  if (usb.state === 'working') {
+  if (usb.state === 'working' || dv.state === 'working') {
     // Never drop the file in the middle of a copy, but mark it old: no saving it, and
     // copyToPrinter drops it when the copy ends.
     if (slice.state === 'done') slice.stale = true;
     return;
   }
   usb = { state: 'idle' };
+  dv = { state: 'idle' };
   if (slice.state === 'slicing') sliceAbort?.abort();
   if (slice.url) URL.revokeObjectURL(slice.url);
   slice = { state: 'idle' };

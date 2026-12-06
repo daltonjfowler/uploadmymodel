@@ -152,7 +152,38 @@ export const REPLICATORPLUS = {
   teacherNote: 'Cura\'s own MakerBot settings, tree supports, raft',
 };
 
-export const PRINTERS = [PRINTER, NEPTUNE, NEPTUNE4PLUS, NEPTUNE2, REPLICATORPLUS];
+// Evan's XYZprinting da Vinci 1.0A (physics, across the hall; Dalton 2026-12-06: "build it blind" and
+// dial it in on the real printer). XYZprinting left desktop printing in 2023 and Cura has no da Vinci,
+// so it slices on Cura 5.12's own Custom FFF printer with the da Vinci's machine settings
+// (engine/resolve.py DAVINCI_MACHINE), the way people ran it in Cura themselves. Its firmware wants
+// XYZ's header and no G0 (container/xyz.py). Two ways onto it, both untested on this printer: the
+// G-code on the SD card inside the printer, printed from the Demo menu (how Dalton printed on it last
+// year), or sent over USB as a .3w file (web/src/davinci-usb.js, the protocol XYZware used).
+export const DAVINCI = {
+  id: 'davinci',
+  name: 'XYZ da Vinci 1.0A',
+  short: 'da Vinci',
+  toolHead: '0.4 mm nozzle',
+  material: 'Generic PLA',
+  filamentMm: 1.75,
+  // miniMover's printer list (XYZPrinterList: 200 x 200 x 200); 190 tall to stay clear of the top.
+  bed: { x: 200, y: 200, z: 190 },
+  edgeMarginMm: 10, // the brim reaches 8 mm past the model
+  supportAngleDeg: 60,
+  wallMm: 0.4, // line_width = nozzle
+  usbCopy: false,
+  arm: false,
+  engine: 'cura512',
+  fileSuffix: 'dv',
+  xyzUsb: true, // the result card offers "Send to the da Vinci over USB" (web/src/davinci-usb.js)
+  defaultQuality: 'dv_standard',
+  bedC: 60, // Generic PLA
+  startText: 'Heat, two purge lines at the left edge (the printer homes itself first)',
+  endText: 'Retract, heaters off (the printer parks itself)',
+  teacherNote: 'Built blind: test it with Dalton first. SD card inside the printer, or USB',
+};
+
+export const PRINTERS = [PRINTER, NEPTUNE, NEPTUNE4PLUS, NEPTUNE2, REPLICATORPLUS, DAVINCI];
 
 /** The file a printer reads: "gcode", or "makerbot" for the Replicator+. */
 export function fileExtFor(printerId) {
@@ -359,6 +390,28 @@ export const QUALITIES = [
     blurb: 'Thick 0.28 mm layers for big, simple parts. Faster, with rougher sides.',
     presets: { walls: 2, infillDensity: 15, infillPattern: 'grid', support: 'buildplate', supportAngle: 60, adhesion: 'raft' },
   },
+  // XYZ da Vinci 1.0A (Evan's, 2026-12-06, built blind): three profiles on Cura's generic quality files
+  // (profiles/davinci/umm_dv_*, engine/resolve.py DV_PROFILES). PLA, gentle speeds for an old box
+  // printer, a 2 mm retraction, a thick 0.3 mm first layer for a bed levelled by hand, and a brim.
+  // Numbers from resolve_cura512('davinci', <id>).
+  {
+    id: 'dv_detail', printer: 'davinci', curaName: 'umm_dv_detail', label: 'Detail',
+    layerMm: 0.15, firstLayerMm: 0.3, nozzleC: 205, firstLayerNozzleC: 210, fan: '100%', fanFullLayer: 3,
+    blurb: 'Finer 0.15 mm layers and slower outer walls. Takes longer than Standard.',
+    presets: { walls: 2, infillDensity: 15, infillPattern: 'grid', support: 'buildplate', supportAngle: 60, adhesion: 'brim' },
+  },
+  {
+    id: 'dv_standard', printer: 'davinci', curaName: 'umm_dv_standard', label: 'Standard',
+    layerMm: 0.2, firstLayerMm: 0.3, nozzleC: 205, firstLayerNozzleC: 210, fan: '100%', fanFullLayer: 3,
+    blurb: 'For most prints: 0.2 mm layers, gentle speeds for an older printer.',
+    presets: { walls: 2, infillDensity: 15, infillPattern: 'grid', support: 'buildplate', supportAngle: 60, adhesion: 'brim' },
+  },
+  {
+    id: 'dv_quick', printer: 'davinci', curaName: 'umm_dv_quick', label: 'Quick',
+    layerMm: 0.3, firstLayerMm: 0.3, nozzleC: 210, firstLayerNozzleC: 210, fan: '100%', fanFullLayer: 3,
+    blurb: 'Thick 0.3 mm layers for big, simple parts. Faster, with rougher sides.',
+    presets: { walls: 2, infillDensity: 15, infillPattern: 'grid', support: 'buildplate', supportAngle: 60, adhesion: 'brim' },
+  },
 ];
 
 /**
@@ -412,7 +465,7 @@ export const SIMPLE_ADHESION = ['skirt', 'brim'];
 
 // Recommended shows these layer heights; Custom has all three (Fine detail is for the few who need it).
 // The Neptune's three are Dalton's own profiles: all three in Recommended.
-export const SIMPLE_QUALITIES = ['high_speed', 'standard', 'neptune_everyday', 'neptune_everyday_020', 'neptune_parts', 'neptune_minis', 'n4plus_minis', 'n4plus_detail', 'n4plus_standard', 'n4plus_terrain', 'n2_minis', 'n2_detail', 'n2_standard', 'n2_terrain', 'rep_detail', 'rep_standard', 'rep_quick'];
+export const SIMPLE_QUALITIES = ['high_speed', 'standard', 'neptune_everyday', 'neptune_everyday_020', 'neptune_parts', 'neptune_minis', 'n4plus_minis', 'n4plus_detail', 'n4plus_standard', 'n4plus_terrain', 'n2_minis', 'n2_detail', 'n2_standard', 'n2_terrain', 'rep_detail', 'rep_standard', 'rep_quick', 'dv_detail', 'dv_standard', 'dv_quick'];
 
 export const WALL_CHOICES = [
   { id: 2, label: '2 walls (1.0 mm)', blurb: 'The class default.' },
@@ -682,7 +735,7 @@ export function safeNamePart(text, fallback = 'model', max = LIMITS.maxNameLengt
  */
 export function gcodeFileName(custom, student, model, material, printer) {
   // Neptune files end in -n3pro / -n4plus / -n2: 1.75 mm G-code must never go into a 2.85 mm Workhorse by mistake.
-  // The Replicator+'s end in -rep and are .makerbot files (fileExtFor).
+  // The Replicator+'s end in -rep and are .makerbot files (fileExtFor); the da Vinci's end in -dv.
   const suffix = printerById(printer).fileSuffix ?? materialById(material).suffix;
   const ext = fileExtFor(printer);
   const withSuffix = (base) => {

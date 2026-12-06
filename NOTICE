@@ -27,7 +27,7 @@ Source: https://gitlab.com/lulzbot3d/cura-le/cura-engine-le
 UltiMaker Cura 5.12 resource files (LGPL-3.0)
 ---------------------------------------------
 engine/res512/ holds unmodified resource files from UltiMaker Cura 5.12.0 (the Elegoo Neptune and
-MakerBot Replicator+ printers), licensed under the GNU Lesser General Public License v3.0. Copyright
+MakerBot Replicator+ printers, and the Custom FFF printer used for the XYZ da Vinci), licensed under the GNU Lesser General Public License v3.0. Copyright
 UltiMaker and contributors (the Elegoo files: Elegoo). The licence texts are next to them
 (engine/res512/COPYING.LESSER and engine/res512/COPYING); where they come from is in
 engine/res512/SOURCE.md. Settings resolved from them (engine/reference/resolved_*_512.json) are
@@ -41,6 +41,13 @@ time (checked by sha256) and runs its CuraEngine (AGPL-3.0) unchanged, and uses 
 library (UltiMaker's G-code to MakerBot tool path converter) unchanged for .makerbot files.
 container/makerbot.py follows the file layout of Cura 5.12.0's MakerbotWriter plugin (LGPL-3.0).
 Source: https://github.com/Ultimaker/CuraEngine, https://github.com/Ultimaker/libDulcificum
+
+XYZ da Vinci file format and USB protocol
+-----------------------------------------
+container/xyz.py, web/src/xyz3w.js and web/src/davinci-usb.js follow the .3w layout and the da Vinci
+USB protocol as documented by miniMover (MIT, Copyright (c) 2018 reality-boy) and a 2014 capture by
+jasongao (DaVinci1.0, MIT). No code is copied from either.
+Source: https://github.com/reality-boy/miniMover, https://github.com/jasongao/DaVinci1.0
 
 3DBenchy
 --------

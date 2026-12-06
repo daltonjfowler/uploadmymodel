@@ -7,8 +7,8 @@ POST /slice
            Worker against the allow-lists and the teacher's locks; checked again here). With
            "printer": "neptune3pro" / "neptune4plus" / "neptune2" it is an Elegoo Neptune (CuraEngine 5.12, see PRINTERS).
   answer:  200 text/plain G-code (for "printer": "replicatorplus" an application/octet-stream
-           .makerbot file, makerbot.py), with x-print-time-s, x-filament-m, x-filament-g, x-layers,
-           x-raft-layers, x-engine-seconds, x-attempts. 400 / 413 / 500 JSON {"error": ...} otherwise.
+           .makerbot file, makerbot.py; for "davinci" G-code with XYZ's header and no G0, xyz.py),
+           with x-print-time-s, x-filament-m, x-filament-g, x-layers, x-raft-layers, x-engine-seconds, x-attempts. 400 / 413 / 500 JSON {"error": ...} otherwise.
 GET /health -> {"ok": true, "engine": "<version line>", "engine_neptune": "<5.12 version line>"}
 
 One slice at a time (a lock): tree supports use one core and ~75 MB, and a queue is kinder to a
@@ -34,6 +34,7 @@ import makerbot  # noqa: E402
 import pause  # noqa: E402
 import resolve  # noqa: E402
 import run  # noqa: E402
+import xyz  # noqa: E402
 
 PORT = int(os.environ.get("PORT", "8080"))
 MAX_BODY = 45 * 1024 * 1024
@@ -69,6 +70,9 @@ PRINTERS = {
     "neptune2": {"bed": (220.0, 220.0, 250.0), "engine": ENGINE_512},
     "replicatorplus": {"bed": (295.0, 195.0, 165.0), "engine": ENGINE_512, "centre_zero": True, "makerbot": True,
                        "material": "ultimaker_pla_175"},
+    # XYZ da Vinci 1.0A (Evan's, 2026-12-06): Cura's Custom FFF printer with its machine settings
+    # (resolve.DAVINCI_MACHINE); its firmware wants XYZ's header and no G0 (xyz.py).
+    "davinci": {"bed": (200.0, 200.0, 190.0), "engine": ENGINE_512, "xyz": True},
 }
 NEPTUNE_MATERIAL = "generic_pla_175"
 # The filaments (shared/settings.js MATERIALS, engine/resolve.py MATERIALS). Optional in the settings
@@ -355,6 +359,7 @@ class Handler(BaseHTTPRequestHandler):
                 t0 = time.time()
                 timings = {}
                 stl = centred_stl(self.rfile.read(length), bed[:2])
+                facets = struct.unpack_from("<I", stl, 80)[0]  # the da Vinci's header counts them
                 # The model's box for a .makerbot file's meta.json, in the engine's centred coordinates.
                 bounds = makerbot.stl_bounds(stl) if printer_of(user).get("makerbot") else None
                 timings["model"] = time.time() - t0
@@ -380,6 +385,9 @@ class Handler(BaseHTTPRequestHandler):
             metres = re.search(r";Filament used: ([0-9.]+)m", header)
             layers = len(re.findall(rb"^;LAYER:\d+", gcode, re.M))
             raft_layers = len(re.findall(rb"^;LAYER:-\d+", gcode, re.M))  # a .makerbot tool path numbers them from 0
+            if target.get("xyz"):
+                gcode = xyz.prepare(gcode, int(time_s.group(1)) if time_s else 0, facets, layers,
+                                    float(metres.group(1)) * 1000 if metres else 0.0)
             body, kind = gcode, "text/plain; charset=utf-8"
             if target.get("makerbot"):
                 t = time.time()

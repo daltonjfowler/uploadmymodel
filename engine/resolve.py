@@ -373,8 +373,57 @@ N2_PROFILES = {
     "n2_standard": ("umm_n2_standard", "normal", {}),
     "n2_terrain": ("umm_n2_terrain", "normal", {}),
 }
+# XYZprinting da Vinci 1.0A (Evan's, physics, 2026-12-06; Dalton: "build it blind", tested on the real
+# printer later). XYZprinting left desktop printing in 2023 and Cura has no da Vinci, so it is set up
+# the way people ran it in Cura themselves: Cura 5.12's own "Custom FFF printer" (custom.def.json,
+# unchanged) plus what its Machine Settings box would save (DAVINCI_MACHINE below), on Cura's generic
+# quality files (res512/quality/fdmprinter), with three profiles written for this site
+# (profiles/davinci/umm_dv_*). The XYZ firmware wants its own header and no G0 (container/xyz.py).
+DV_PROFILES_DIR = os.environ.get("DV_PROFILES", os.path.join(HERE, "..", "profiles", "davinci"))
+DV_PROFILES = {
+    "dv_detail": ("umm_dv_detail", "fast", {}),
+    "dv_standard": ("umm_dv_standard", "draft", {}),
+    "dv_quick": ("umm_dv_quick", "draft", {}),
+}
+# The start is the one Rick Carlino printed with on a da Vinci 1.0 (rickcarlino.com, 2021: Cura,
+# Marlin flavour, 0,0 at the front left) with the heat lines added: two purge lines at the left edge.
+# No G28: the printer homes and levels itself before it runs a file, and neither his file nor the
+# 2014 da Vinci samples home. The end turns the heaters off; the printer parks itself.
+DAVINCI_START = """G21 ;millimetres
+G90 ;absolute moves
+M82 ;absolute extrusion
+M107
+M140 S{material_bed_temperature_layer_0}
+M104 S{material_print_temperature_layer_0}
+M190 S{material_bed_temperature_layer_0}
+M109 S{material_print_temperature_layer_0}
+G92 E0
+G1 F1800 E-1
+G92 E0
+G1 Z0.35 F5400
+G1 X3 Y180
+G1 F1800 E1
+G1 X3 Y80 F270 E10.2491
+G1 X5 Y80 E10.43408
+G1 X5 Y180 E19.68317
+G1 X3.095 Y180 E19.85934
+G1 F1800 E18.85934
+G92 E0"""
+DAVINCI_END = """G92 E0
+G1 F1800 E-2 ;pull the filament back a little
+M107
+M104 S0
+M140 S0
+M84"""
+DAVINCI_MACHINE = {
+    "machine_name": "XYZ da Vinci 1.0A", "machine_width": "200", "machine_depth": "200", "machine_height": "190",
+    "machine_heated_bed": "True", "machine_center_is_zero": "False", "machine_gcode_flavor": "RepRap (Marlin/Sprinter)",
+    "material_diameter": "1.75",  # the box's "Compatible material diameter"
+    "machine_start_gcode": DAVINCI_START, "machine_end_gcode": DAVINCI_END,
+}
 # The printers CuraEngine 5.12 slices (shared/settings.js PRINTERS with engine 'cura512'): Cura
-# machine id, its nozzle variant file, the profile folder and the profiles (id -> as above).
+# machine id, its nozzle variant file (None: Cura's custom printer has none), the profile folder and
+# the profiles (id -> as above).
 # Optional: "material" (file in res512/materials, default Generic PLA 1.75), "material_product" (the
 # machine name the material file's <machine_identifier product=...> uses for this printer) and
 # "quality_files" (quality type -> global and extruder quality file in res512/quality; without it the
@@ -404,6 +453,12 @@ CURA512_PRINTERS = {
         "material": "ultimaker_pla_175.xml.fdm_material", "material_product": "UltiMaker Replicator+",
         "quality_files": {"draft": ("ultimaker_replicator_plus/um_replicator_plus_global_Draft_Quality.inst.cfg",
                                     "ultimaker_replicator_plus/um_replicator_b_smartextruder_plus_um-pla-175_0.2mm.inst.cfg")},
+    },
+    "davinci": {
+        "machine": "custom", "variant": None,
+        "profiles_dir": DV_PROFILES_DIR, "profiles": DV_PROFILES,
+        "quality_files": {q: (f"fdmprinter/{q}.inst.cfg", None) for q in ("draft", "fast")},
+        "definition_changes": DAVINCI_MACHINE,
     },
 }
 # Cura 5.12 XmlMaterialProfile.__material_settings_setting_map (only keys our material file has
@@ -496,7 +551,7 @@ def resolve_cura512(printer, profile, gl_user=None, ex_user=None):
         e_quality = read_cfg(os.path.join(RES512, "quality", "pla", f"elegoo_pla_nozzle_0.40_layer_{layer}.inst.cfg")) if layer else {}
     material, mat_meta = read_material_512(os.path.join(RES512, "materials", p.get("material", "generic_pla_175.xml.fdm_material")),
                                            p.get("material_product", machine))
-    variant = read_cfg(os.path.join(RES512, "variants", p["variant"]))
+    variant = read_cfg(os.path.join(RES512, "variants", p["variant"])) if p["variant"] else {}
     g_defchanges = {"extruders_enabled_count": "1", **p.get("definition_changes", {})}  # the machine settings file
 
     def typed(d, props_a, props_b=None):

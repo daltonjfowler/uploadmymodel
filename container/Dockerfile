@@ -89,7 +89,8 @@ COPY profiles/neptune /app/profiles/neptune
 COPY profiles/neptune4plus /app/profiles/neptune4plus
 COPY profiles/neptune2 /app/profiles/neptune2
 COPY profiles/replicatorplus /app/profiles/replicatorplus
-COPY container/server.py container/pause.py container/makerbot.py container/arm_values.json container/class_defaults.json /app/
+COPY profiles/davinci /app/profiles/davinci
+COPY container/server.py container/pause.py container/makerbot.py container/xyz.py container/arm_values.json container/class_defaults.json /app/
 # The AppImage's own 4.13.2 files (and the Neptune's 5.12 files) must resolve to exactly the checked
 # references, or stop here.
 RUN python /app/engine/test_resolve.py

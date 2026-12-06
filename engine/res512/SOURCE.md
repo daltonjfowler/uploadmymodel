@@ -91,6 +91,20 @@ definition_changes layer, where Cura's Machine Settings box would. Our four prof
 sit on Elegoo's Fine (Minis, Detail) and Normal (Standard, Terrain); Draft is copied but unused. Built
 blind: no G-code from his printer to check against. Not test-printed.
 
+Added 2026-12-06 for Evan's **XYZprinting da Vinci 1.0A** (XYZprinting left desktop printing in 2023;
+Cura has no da Vinci), copied the same way:
+
+| here | in Cura's resources |
+| --- | --- |
+| `definitions/custom.def.json` ("Custom FFF printer") | `definitions/` |
+| `extruders/custom_extruder_1.def.json` | `extruders/` |
+| `quality/fdmprinter/draft.inst.cfg`, `fast.inst.cfg` | `quality/` (Cura's generic quality files, `definition = fdmprinter`) |
+
+The da Vinci's machine values (200 x 200 x 190, heated bed, Marlin flavour, 1.75 mm, start and end
+G-code) are in engine/resolve.py `DAVINCI_MACHINE`, in the definition_changes layer where Cura's Machine
+Settings box puts them for a custom printer. Our three profiles (`profiles/davinci/umm_dv_*`) sit on
+Draft (Standard, Quick) and Normal ("fast": Detail). Built blind. Not test-printed.
+
 ## License
 
 These files are **unmodified** copies, licensed under the **GNU Lesser General Public License v3.0**

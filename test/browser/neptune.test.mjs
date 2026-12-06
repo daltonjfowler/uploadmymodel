@@ -93,6 +93,40 @@ const bedX = (page) => page.evaluate(() => window.umm.viewer.printer.bed.x);
   await page.waitForSelector('#action .result.ok', { timeout: 20000 });
   const s = sent() ?? {};
   check('slice sends the Neptune 2, Standard and its preset', [s.printer, s.quality, s.supportAngle, s.walls, s.infillDensity, s.infillPattern], ['neptune2', 'n2_standard', 55, 3, 15, 'cubic']);
+  check('no da Vinci box on the Neptune 2', await page.$$eval('#dvBox', (b) => b.length), 0);
+  await ctx.close();
+}
+// Evan's XYZ da Vinci 1.0A (2026-12-06, built blind): 200 mm bed, three modes, -dv, the inside SD card
+// note, a .3w file to save and a USB send that asks first.
+{
+  const { ctx, page, sent } = await open(['workhorse', 'davinci']);
+  check('da Vinci to pick', await page.$$eval('.seg.printer button', (b) => b.map((x) => x.textContent)), ['Workhorse', 'da Vinci']);
+  await page.click('.seg.printer button:has-text("da Vinci")');
+  await page.waitForTimeout(200);
+  check('da Vinci bed 200 mm', await bedX(page), 200);
+  check('chip names the da Vinci', await page.$eval('#printerChip strong', (e) => e.textContent), 'XYZ da Vinci 1.0A');
+  check('its three modes', await page.$$eval('.seg.quality button strong', (b) => b.map((x) => x.textContent)), ['Detail', 'Standard', 'Quick']);
+  check('summary says da Vinci Standard', /^da Vinci · Standard 0\.20 mm/.test(await page.$eval('.settings-summary', (e) => e.textContent)), true);
+  await page.click('#sample');
+  await page.fill('.name-field input[autocomplete="given-name"]', 'Dalton');
+  check('file name ends in -dv', /-dv\.gcode$/.test(await page.$eval('#fileNamePreview', (e) => e.textContent)), true);
+  await page.click('#action button.primary');
+  await page.waitForSelector('#action .result.ok', { timeout: 20000 });
+  const s = sent() ?? {};
+  check('slice sends the da Vinci, Standard and its brim', [s.printer, s.quality, s.adhesion, s.walls, s.supportAngle], ['davinci', 'dv_standard', 'brim', 2, 60]);
+  check('the inside SD card note', /SAMPLE01\.gcode/.test(await page.$eval('#dvBox', (e) => e.textContent)), true);
+  check('no Workhorse USB copy', await page.$$eval('#usbBox', (b) => b.length), 0);
+  const [dl] = await Promise.all([page.waitForEvent('download'), page.click('#dvBox button:has-text(".3w")')]);
+  const bytes = readFileSync(await dl.path());
+  check('.3w file name', /-dv\.3w$/.test(dl.suggestedFilename()), true);
+  check('.3w starts like a da Vinci file', [bytes.subarray(0, 12).toString('latin1'), bytes.subarray(0x1260, 0x1268).toString('latin1'), bytes.length > 0x2000], ['3DPFNKG13WTW', 'TagEa128', true]);
+  check('USB send button (Chrome)', await page.$$eval('#dvBox button', (b) => b.some((x) => /Send to the da Vinci/.test(x.textContent))), true);
+  await page.click('#dvBox button:has-text("Send to the da Vinci")');
+  await page.waitForSelector('#davinciSendDialog[open]', { timeout: 5000 });
+  check('it asks before printing', /starts the print straight away/.test(await page.$eval('#davinciSendDialog', (e) => e.textContent)), true);
+  await page.click('#davinciSendDialog button[value="cancel"]');
+  await page.waitForTimeout(200);
+  check('Cancel sends nothing', [await page.$$eval('#dvStatus', (b) => b.length), await page.$eval('#davinciSendDialog', (d) => d.open)], [0, false]);
   await ctx.close();
 }
 // The Elegoo Neptune 4 Plus (a friend's printer, 2026-12-04), next to the other two.

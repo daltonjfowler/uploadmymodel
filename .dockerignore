@@ -7,6 +7,7 @@
 !container/server.py
 !container/pause.py
 !container/makerbot.py
+!container/xyz.py
 !container/arm_values.json
 !container/class_defaults.json
 !engine/res512/
@@ -14,4 +15,5 @@
 !profiles/neptune4plus/
 !profiles/neptune2/
 !profiles/replicatorplus/
+!profiles/davinci/
 !container/run-engine-512.sh

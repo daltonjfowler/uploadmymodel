@@ -16,6 +16,7 @@ fake_resolve.CURA512_PRINTERS = {
     "neptune4plus": {"profiles": {"n4plus_minis": None, "n4plus_detail": None, "n4plus_standard": None, "n4plus_terrain": None}},
     "replicatorplus": {"profiles": {"rep_detail": None, "rep_standard": None, "rep_quick": None}},
     "neptune2": {"profiles": {"n2_minis": None, "n2_detail": None, "n2_standard": None, "n2_terrain": None}},
+    "davinci": {"profiles": {"dv_detail": None, "dv_standard": None, "dv_quick": None}},
 }
 fake_run = types.ModuleType("run")
 fake_run.ENGINE = sys.executable  # server.py asks the engine for its version once; any program will do
@@ -251,6 +252,51 @@ class Neptune2SettingsTest(unittest.TestCase):
         g = b"\n;LAYER:0\nG1 X225 Y10 Z0.3 E1\n;TIME_ELAPSED:1\n"
         self.assertIn("X225", server.outside_build_volume(g, server.PRINTERS["neptune2"]["bed"]))
         self.assertIsNone(server.outside_build_volume(g, server.PRINTERS["neptune3pro"]["bed"]))
+
+
+class DaVinciTest(unittest.TestCase):
+    """Evan's XYZ da Vinci 1.0A: its own profiles, PLA 1.75, 200 x 200 x 190, and G-code the XYZ
+    firmware takes (xyz.py): XYZ's header first, no G0."""
+
+    def settings(self, **change):
+        import json
+        s = dict(server.CLASS_DEFAULT_SETTINGS, printer="davinci", quality_type="dv_standard")
+        s.pop("material", None)
+        s.update(change)
+        return json.dumps({k: v for k, v in s.items() if v is not None})
+
+    def test_its_profiles_and_bed(self):
+        for q in ("dv_detail", "dv_standard", "dv_quick"):
+            quality, user = server.check_settings(self.settings(quality_type=q))
+            self.assertEqual((quality, user["__printer"], user["__material"]), (q, "davinci", "generic_pla_175"))
+        self.assertEqual(server.printer_of(user)["bed"], (200.0, 200.0, 190.0))
+        self.assertTrue(server.printer_of(user)["xyz"])
+
+    def test_other_printers_profiles_are_refused(self):
+        for bad in ({"quality_type": "n2_standard"}, {"quality_type": "standard"}, {"material": "polylite_pla"}):
+            with self.assertRaises(server.Refused):
+                server.check_settings(self.settings(**bad))
+
+    def test_past_its_reach_is_refused(self):
+        g = b"\n;LAYER:0\nG1 X205 Y10 Z0.3 E1\n;TIME_ELAPSED:1\n"
+        self.assertIn("X205", server.outside_build_volume(g, server.PRINTERS["davinci"]["bed"]))
+
+    def test_xyz_header_first_and_no_g0(self):
+        import xyz
+        g = (b";FLAVOR:Marlin\n;TIME:3723\n;Filament used: 1.5m\n;machine = old\n"
+             b"G21 ;millimetres\nG0 F6000 X10 Y10\nG1 X20 Y10 E1\nG0 X30\nG00 X1\n;G0 in a comment\nM84")
+        out = xyz.prepare(g, 3723, 1234, 17, 1500.0).decode()
+        lines = out.split("\n")
+        self.assertEqual(lines[:7], ["; filename = temp.3w", "; print_time = 3723", "; machine = daVinciF10",
+                                     "; facets = 1234", "; total_layers = 17", "; version = 18020109",
+                                     "; total_filament = 1500.00"])
+        self.assertNotIn(";machine = old", out)  # the old header's own copy goes
+        self.assertIn(";FLAVOR:Marlin", out)
+        self.assertIn("G1 F6000 X10 Y10", lines)
+        self.assertIn("G1 X30", lines)
+        self.assertFalse([x for x in lines if x.startswith("G0 ")])
+        self.assertIn("G00 X1", lines)  # not a G0 the engine writes; left alone
+        self.assertTrue(out.endswith("M84"))
 
 
 class ReplicatorPlusTest(unittest.TestCase):
