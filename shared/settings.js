@@ -200,7 +200,8 @@ export const QUALITIES = [
     blurb: 'Your fowler_minis_v1 profile. Very thin layers, slow, for miniatures. Takes a long time.',
     // No presets on purpose (Dalton 2026-12-05: "whatever mini setting we had was amazing, leave it as is"):
     // Minis prints with the class choices it had since 2026-11-28 (2 walls, 20% grid, supports from the
-    // plate at 60°, skirt), not the profile's own gyroid / 3 walls / everywhere 45°.
+    // plate at 60°, skirt), not the profile's own gyroid / 3 walls / everywhere 45°. The slicer adds 2
+    // support walls and Z hop to it (engine/resolve.py NEPTUNE_PROFILES, Dalton 2026-12-05).
   },
   // Elegoo Neptune 4 Plus: four profiles written for Warhammer 40k, thinnest layers first (Dalton
   // 2026-12-05: four, like the 3 Pro's range) (profiles/neptune4plus/umm_n4plus_*, engine/resolve.py

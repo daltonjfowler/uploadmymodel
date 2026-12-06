@@ -1896,7 +1896,15 @@ function renderAction() {
     const save = el('button', { type: 'button', class: 'primary big wide' }, '💾 Save to SD card');
     save.addEventListener('click', () => downloadResult());
     card.append(save);
-    card.append(el('p', { class: 'note' }, 'Save it onto the SD card, then eject the card before you pull it out.'));
+    // After Save the reminder stays in the card: a toast is gone in 9 s, and none showed at all when
+    // the browser downloads instead of opening a save window (Firefox, Brave, some Chrome setups).
+    if (slice.saved?.how === 'picker') {
+      card.append(el('p', { class: 'advice ok eject' }, `✓ Saved ${slice.saved.name}. Now eject the SD card, then pull it out.`));
+    } else if (slice.saved?.how === 'download') {
+      card.append(el('p', { class: 'advice ok eject' }, `⬇ Downloaded ${slice.saved.name}. Copy it onto the SD card, then eject the card before you pull it out.`));
+    } else {
+      card.append(el('p', { class: 'note' }, 'Save it onto the SD card, then eject the card before you pull it out.'));
+    }
     // USB copy is written and tested for the Workhorse only.
     if (panel.config.usbCopy !== false && panel.printer.usbCopy && 'serial' in navigator) card.append(usbBox());
     return;
@@ -2202,6 +2210,8 @@ async function downloadResult() {
       await out.write(slice.blob);
       await out.close();
       toast(`Saved ${handle.name}. Eject the SD card before you pull it out.`, { kind: 'info', timeout: 9000 });
+      slice.saved = { how: 'picker', name: handle.name };
+      renderAction();
       return;
     } catch (err) {
       if (err?.name === 'AbortError') return; // they pressed Cancel
@@ -2212,6 +2222,10 @@ async function downloadResult() {
   document.body.append(a);
   a.click();
   a.remove();
+  // No save window: the file lands in Downloads, so say where it must go next.
+  toast(`Downloaded ${name}. Copy it onto the SD card, then eject the card before you pull it out.`, { kind: 'info', timeout: 12000 });
+  slice.saved = { how: 'download', name };
+  renderAction();
 }
 
 // ---- Wiring -----------------------------------------------------------------------------------

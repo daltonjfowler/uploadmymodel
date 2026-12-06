@@ -133,7 +133,8 @@ Container skeleton (`Desktop\uploadmylaser\uploadmylaser`).
   started through `container/run-engine-512.sh`), Cura 5.12's own Elegoo files (`engine/res512/`, never
   edit) and Dalton's own Cura profiles (`profiles/neptune/`: qq_fowler = Everyday at 0.15 or 0.20 (he runs both;
   0.20 = the same profile with layer_height 0.2 in the user layer), fowler_parts_v1 = Parts,
-  fowler_minis_v1 = Minis; `engine/resolve.py resolve_neptune`). Generic PLA 1.75 only, bed 235 x 235 x
+  fowler_minis_v1 = Minis, plus 2 support walls and Z hop in its `NEPTUNE_PROFILES` user layer since
+  2026-12-05: tree trunks broke loose mid-print, +5% print time; `engine/resolve.py resolve_neptune`). Generic PLA 1.75 only, bed 235 x 235 x
   280 (page, Worker and container all check it), Elegoo's default start G-code (Dalton's pick), files end
   in `-n3pro`. No ARM tab, colour pauses or USB copy on it (written for the Workhorse). Toward the
   slicer a Neptune request carries `printer: "neptune3pro"` and the profile id as `quality_type`; a

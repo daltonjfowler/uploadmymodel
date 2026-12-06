@@ -328,8 +328,11 @@ NEPTUNE_MACHINE = "elegoo_neptune_3pro"
 # (checked against his Makeup Organizer G-code: first layer 0.3 mm = fdmprinter's default, not a
 # quality file's). Dalton runs qq_fowler at 0.15 or 0.2 (2026-11-28): with no quality layer, Cura's
 # 0.2 is the same profile with layer_height = 0.2 in the user layer, which is what the 0.20 entry is.
+# Minis (Dalton 2026-12-05): tree trunks broke loose mid-print and branches printed on air, so two
+# walls round each hollow branch (stiffer) and Z hop (the nozzle lifts 0.2 mm off tall trunks on
+# travel). Same as the 4 Plus Minis. His profile file and the class choices stay as they are.
 NEPTUNE_PROFILES = {
-    "neptune_minis": ("fowler_minis_v1", "0.10", {}),
+    "neptune_minis": ("fowler_minis_v1", "0.10", {"support_wall_count": "2", "retraction_hop_enabled": "True"}),
     "neptune_everyday": ("qq_fowler", None, {}),
     "neptune_everyday_020": ("qq_fowler", None, {"layer_height": "0.2"}),
     "neptune_parts": ("fowler_parts_v1", "0.15", {}),
