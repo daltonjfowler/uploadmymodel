@@ -15,6 +15,7 @@ fake_resolve.CURA512_PRINTERS = {
     "neptune3pro": {"profiles": {"neptune_minis": None, "neptune_everyday": None, "neptune_everyday_020": None, "neptune_parts": None}},
     "neptune4plus": {"profiles": {"n4plus_minis": None, "n4plus_detail": None, "n4plus_standard": None, "n4plus_terrain": None}},
     "replicatorplus": {"profiles": {"rep_detail": None, "rep_standard": None, "rep_quick": None}},
+    "neptune2": {"profiles": {"n2_minis": None, "n2_detail": None, "n2_standard": None, "n2_terrain": None}},
 }
 fake_run = types.ModuleType("run")
 fake_run.ENGINE = sys.executable  # server.py asks the engine for its version once; any program will do
@@ -222,6 +223,34 @@ class Neptune4PlusSettingsTest(unittest.TestCase):
         key = sorted(server.ARM_VALUES)[0]
         with self.assertRaises(server.Refused):
             server.check_settings(self.settings(**{key: server.ARM_VALUES[key][0]}))
+
+
+class Neptune2SettingsTest(unittest.TestCase):
+    """The Elegoo Neptune 2 (a friend's): its own profiles, PLA 1.75 only, its real 220 x 220 x 250."""
+
+    def settings(self, **change):
+        import json
+        s = dict(server.CLASS_DEFAULT_SETTINGS, printer="neptune2", quality_type="n2_standard")
+        s.pop("material", None)
+        s.update(change)
+        return json.dumps({k: v for k, v in s.items() if v is not None})
+
+    def test_its_profiles_and_bed(self):
+        for q in ("n2_minis", "n2_detail", "n2_standard", "n2_terrain"):
+            quality, user = server.check_settings(self.settings(quality_type=q))
+            self.assertEqual((quality, user["__printer"], user["__material"]), (q, "neptune2", "generic_pla_175"))
+        self.assertEqual(server.printer_of(user)["bed"], (220.0, 220.0, 250.0))
+        self.assertTrue(server.printer_of(user)["engine"])
+
+    def test_other_printers_profiles_are_refused(self):
+        for bad in ({"quality_type": "n4plus_minis"}, {"quality_type": "standard"}, {"material": "polylite_pla"}):
+            with self.assertRaises(server.Refused):
+                server.check_settings(self.settings(**bad))
+
+    def test_past_its_reach_is_refused(self):
+        g = b"\n;LAYER:0\nG1 X225 Y10 Z0.3 E1\n;TIME_ELAPSED:1\n"
+        self.assertIn("X225", server.outside_build_volume(g, server.PRINTERS["neptune2"]["bed"]))
+        self.assertIsNone(server.outside_build_volume(g, server.PRINTERS["neptune3pro"]["bed"]))
 
 
 class ReplicatorPlusTest(unittest.TestCase):

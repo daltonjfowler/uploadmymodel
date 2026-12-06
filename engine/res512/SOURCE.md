@@ -75,6 +75,22 @@ and uses `pyDulcificum.cpython-312-x86_64-linux-gnu.so` (version 5.10.0) from th
 copied by container/Dockerfile, unchanged. Our three profiles (`profiles/replicatorplus/umm_rep_*`)
 were written for this site. Not test-printed.
 
+Added 2026-12-05 for Matt's **Elegoo Neptune 2** (the 4 Plus owner's; used, discontinued), copied the same way:
+
+| here | in Cura's resources |
+| --- | --- |
+| `definitions/elegoo_neptune_2.def.json` | `definitions/` |
+| `extruders/elegoo_neptune2_extruder_0.def.json` | `extruders/` |
+| `variants/elegoo_neptune_2_0.40.inst.cfg` | `variants/elegoo/elegoo_neptune_2/` |
+| `quality/elegoo_neptune_2/elegoo_neptune_2_draft/normal/fine.inst.cfg` | `quality/elegoo_neptune_2/` |
+
+Cura's file gives 235 x 235 x 260; Elegoo and reviews give 220 x 220 x 250, so engine/resolve.py puts
+the real size (and Elegoo's newer Neptune machine motion, 1000 mm/s² and jerk 8) in the
+definition_changes layer, where Cura's Machine Settings box would. Our four profiles
+(`profiles/neptune2/umm_n2_*`, the 4 Plus's Minis / Detail / Standard / Terrain at Neptune 2 speeds)
+sit on Elegoo's Fine (Minis, Detail) and Normal (Standard, Terrain); Draft is copied but unused. Built
+blind: no G-code from his printer to check against. Not test-printed.
+
 ## License
 
 These files are **unmodified** copies, licensed under the **GNU Lesser General Public License v3.0**

@@ -75,6 +75,26 @@ const bedX = (page) => page.evaluate(() => window.umm.viewer.printer.bed.x);
   check('Workhorse layer heights again', await page.$$eval('.seg.quality button strong', (b) => b.map((x) => x.textContent)), ['Fast', 'Standard']);
   await ctx.close();
 }
+// Matt's Elegoo Neptune 2 (2026-12-05): its real 220 mm bed, the 4 Plus's four modes, -n2.
+{
+  const { ctx, page, sent } = await open(['workhorse', 'neptune2']);
+  check('Neptune 2 to pick', await page.$$eval('.seg.printer button', (b) => b.map((x) => x.textContent)), ['Workhorse', 'Neptune 2']);
+  await page.click('.seg.printer button:has-text("Neptune 2")');
+  await page.waitForTimeout(200);
+  check('Neptune 2 bed 220 mm', await bedX(page), 220);
+  check('chip names the Neptune 2', await page.$eval('#printerChip strong', (e) => e.textContent), 'Elegoo Neptune 2');
+  check('the 4 Plus\'s four modes, thinnest first', await page.$$eval('.seg.quality button strong', (b) => b.map((x) => x.textContent)), ['Minis', 'Detail', 'Standard', 'Terrain']);
+  check('summary says Neptune 2 Minis', /^Neptune 2 · Minis 0\.08 mm/.test(await page.$eval('.settings-summary', (e) => e.textContent)), true);
+  await page.click('.seg.quality button:has-text("Standard")');
+  await page.click('#sample');
+  await page.fill('.name-field input[autocomplete="given-name"]', 'Dalton');
+  check('file name ends in -n2', /-n2\.gcode$/.test(await page.$eval('#fileNamePreview', (e) => e.textContent)), true);
+  await page.click('#action button.primary');
+  await page.waitForSelector('#action .result.ok', { timeout: 20000 });
+  const s = sent() ?? {};
+  check('slice sends the Neptune 2, Standard and its preset', [s.printer, s.quality, s.supportAngle, s.walls, s.infillDensity, s.infillPattern], ['neptune2', 'n2_standard', 55, 3, 15, 'cubic']);
+  await ctx.close();
+}
 // The Elegoo Neptune 4 Plus (a friend's printer, 2026-12-04), next to the other two.
 {
   const { ctx, page, sent } = await open(['workhorse', 'neptune3pro', 'neptune4plus']);

@@ -87,6 +87,7 @@ COPY engine/reference /app/engine/reference
 COPY engine/res512 /app/engine/res512
 COPY profiles/neptune /app/profiles/neptune
 COPY profiles/neptune4plus /app/profiles/neptune4plus
+COPY profiles/neptune2 /app/profiles/neptune2
 COPY profiles/replicatorplus /app/profiles/replicatorplus
 COPY container/server.py container/pause.py container/makerbot.py container/arm_values.json container/class_defaults.json /app/
 # The AppImage's own 4.13.2 files (and the Neptune's 5.12 files) must resolve to exactly the checked

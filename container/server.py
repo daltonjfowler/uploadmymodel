@@ -5,7 +5,7 @@ POST /slice
            as the Worker checked it (web/src/viewer.js exportPlateSTL).
   header:  x-cura-settings: JSON from shared/settings.js toCuraOverrides() (already checked by the
            Worker against the allow-lists and the teacher's locks; checked again here). With
-           "printer": "neptune3pro" / "neptune4plus" it is an Elegoo Neptune (CuraEngine 5.12, see PRINTERS).
+           "printer": "neptune3pro" / "neptune4plus" / "neptune2" it is an Elegoo Neptune (CuraEngine 5.12, see PRINTERS).
   answer:  200 text/plain G-code (for "printer": "replicatorplus" an application/octet-stream
            .makerbot file, makerbot.py), with x-print-time-s, x-filament-m, x-filament-g, x-layers,
            x-raft-layers, x-engine-seconds, x-attempts. 400 / 413 / 500 JSON {"error": ...} otherwise.
@@ -53,8 +53,8 @@ QUALITY = {"high detail": "high_detail", "standard": "standard", "high speed": "
 # 2026-11-28) slices with CuraEngine 5.12 and Dalton's own Cura profiles (engine/resolve.py
 # resolve_neptune): its quality_type is one of those profiles, its material is always Generic PLA
 # 1.75 mm, and it has no ARM extras and no colour pauses (pause.py is written for the Workhorse).
-# The Elegoo Neptune 4 Plus (a friend's printer, 2026-12-04) is the same kind with its own profile
-# (resolve.CURA512_PRINTERS).
+# The Elegoo Neptune 4 Plus (a friend's printer, 2026-12-04) and Neptune 2 (the same friend, Matt,
+# 2026-12-05) are the same kind with their own profiles (resolve.CURA512_PRINTERS).
 ENGINE_512 = os.environ.get("CURA_ENGINE_512", r"C:\Program Files\UltiMaker Cura 5.12.0\CuraEngine.exe")
 # The MakerBot Replicator+ (the school's, 2026-12-05) is a CuraEngine 5.12 printer too, with two
 # differences: its 0,0 is the middle of the bed (machine_center_is_zero, so the engine's moves run
@@ -64,6 +64,9 @@ PRINTERS = {
     "workhorse": {"bed": (280.0, 280.0, 285.0)},
     "neptune3pro": {"bed": (235.0, 235.0, 280.0), "engine": ENGINE_512},
     "neptune4plus": {"bed": (330.0, 330.0, 387.0), "engine": ENGINE_512},
+    # Elegoo Neptune 2 (a friend's, 2026-12-05): its real reach, not Cura's 235 x 235 x 260
+    # (resolve.CURA512_PRINTERS "definition_changes").
+    "neptune2": {"bed": (220.0, 220.0, 250.0), "engine": ENGINE_512},
     "replicatorplus": {"bed": (295.0, 195.0, 165.0), "engine": ENGINE_512, "centre_zero": True, "makerbot": True,
                        "material": "ultimaker_pla_175"},
 }

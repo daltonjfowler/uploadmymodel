@@ -159,6 +159,17 @@ Container skeleton (`Desktop\uploadmylaser\uploadmylaser`).
   engine's heat-up lines like Cura 5.12 (`material_*_temp_prepend` from the start G-code) and works out
   Cura 5 sums like `Y{machine_depth - 5}` (only for the 5.12 printers). Checked against his G-code:
   engine/res512/SOURCE.md. References `engine/reference/resolved_n4plus_*_512.json`.
+- Elegoo Neptune 2 (Matt's, the 4 Plus owner, 2026-12-05; shared/settings.js `NEPTUNE2`): a `cura512`
+  printer built blind (no G-code from his printer yet). Cura 5.12's `elegoo_neptune_2` with Elegoo's
+  global-only quality files (`res512/quality/elegoo_neptune_2`; draft is copied but unused) under the
+  4 Plus's four modes (Dalton: "do the same 4 settings"): `profiles/neptune2/umm_n2_{minis,detail,
+  standard,terrain}` (0.08 / 0.12 / 0.16 / 0.2, on Elegoo fine / fine / normal / normal; Minis default). `CURA512_PRINTERS["neptune2"]` has
+  `definition_changes`: the real 220 x 220 x 250 (Cura's file says 235 x 235 x 260) and machine motion
+  1000 / jerk 8 (else the engine puts Cura's 4000 / 20 back before the end move). Every mode: accel
+  1000 (first layer 500, travel 1000), jerk 8, Bowden retraction 6 mm at 45 mm/s, Z hop only over
+  parts, the 4 Plus support recipe (2 walls, brim, roof, 3-4 mm branches), wall_0_inset 0 (Elegoo's
+  Normal has 0.2), bed 60; 200/205 °C (Minis, Detail), 205/210 (Standard, Terrain); outer walls
+  20/25/30/35 mm/s, about half the 4 Plus's speeds. Presets = the 4 Plus's. Files end in `-n2`. References `resolved_n2_*_512.json`.
 - MakerBot Replicator+ (the school's, 2026-12-05; shared/settings.js `REPLICATORPLUS`): a fourth
   `cura512` printer, built blind (no real printer or sample file checked yet). Cura 5.12 supports it
   itself (`ultimaker_replicator_plus`, Smart Extruder+ `mk13`, UltiMaker PLA 1.75 at 215 °C from the

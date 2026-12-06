@@ -92,6 +92,34 @@ export const NEPTUNE4PLUS = {
   teacherNote: 'Minis, Detail, Standard and Terrain profiles (Warhammer 40k)',
 };
 
+// Matt's Elegoo Neptune 2 (Dalton 2026-12-05; the 4 Plus owner's second printer: a used, discontinued
+// Ender-3-style printer with a Bowden extruder and manual levelling). Cura 5.12's elegoo_neptune_2 and
+// Elegoo's quality files for it, with the same four modes as his 4 Plus (profiles/neptune2/umm_n2_*).
+// Built blind: no G-code from his printer yet.
+export const NEPTUNE2 = {
+  id: 'neptune2',
+  name: 'Elegoo Neptune 2',
+  short: 'Neptune 2',
+  toolHead: '0.4 mm nozzle',
+  material: 'Generic PLA',
+  filamentMm: 1.75,
+  // Elegoo and every review: 220 x 220 x 250 (Cura's file says 235 x 235 x 260, the plate, not the
+  // reach; engine/resolve.py CURA512_PRINTERS "definition_changes").
+  bed: { x: 220, y: 220, z: 250 },
+  edgeMarginMm: 5,
+  supportAngleDeg: 55,
+  wallMm: 0.4, // line_width = nozzle (fdmprinter)
+  usbCopy: false,
+  arm: false,
+  engine: 'cura512',
+  fileSuffix: 'n2',
+  defaultQuality: 'n2_minis',
+  bedC: 60, // Generic PLA
+  startText: 'Heat, home, two purge lines at the left edge',
+  endText: 'Retract, present the print, heaters off',
+  teacherNote: 'Minis, Detail, Standard and Terrain profiles (Warhammer 40k), Neptune 2 speeds',
+};
+
 // The school's MakerBot Replicator+ (Dalton 2026-12-05: "printer is not good, maybe we can make it
 // better"; MakerBot's own web slicer worked, but badly). Cura 5.12 supports it itself
 // (ultimaker_replicator_plus: Smart Extruder+, UltiMaker PLA 1.75), so it slices exactly as desktop
@@ -124,7 +152,7 @@ export const REPLICATORPLUS = {
   teacherNote: 'Cura\'s own MakerBot settings, tree supports, raft',
 };
 
-export const PRINTERS = [PRINTER, NEPTUNE, NEPTUNE4PLUS, REPLICATORPLUS];
+export const PRINTERS = [PRINTER, NEPTUNE, NEPTUNE4PLUS, NEPTUNE2, REPLICATORPLUS];
 
 /** The file a printer reads: "gcode", or "makerbot" for the Replicator+. */
 export function fileExtFor(printerId) {
@@ -275,6 +303,36 @@ export const QUALITIES = [
     blurb: 'For terrain and big flat pieces: 0.2 mm layers at the printer\'s fast speeds. Several times quicker than Minis.',
     presets: { walls: 3, infillDensity: 15, infillPattern: 'cubic', support: 'buildplate', supportAngle: 60, adhesion: 'skirt' },
   },
+  // Elegoo Neptune 2 (Matt's, 2026-12-05; Dalton: "do the same 4 settings" as his 4 Plus): Minis,
+  // Detail, Standard, Terrain with the 4 Plus's layers, supports and presets, at Neptune 2 speeds
+  // (Bowden, bed slinger: about half the 4 Plus's), on Elegoo's own Neptune 2 quality files
+  // (profiles/neptune2/umm_n2_*, engine/resolve.py N2_PROFILES). Every mode: Elegoo's newer Neptune
+  // motion (1000 mm/s², jerk 8) instead of Cura's 3000 / 20, Bowden retraction 6 mm at 45 mm/s, Z hop
+  // over printed parts. Numbers from resolve_cura512('neptune2', <id>).
+  {
+    id: 'n2_minis', printer: 'neptune2', curaName: 'umm_n2_minis', label: 'Minis',
+    layerMm: 0.08, firstLayerMm: 0.2, nozzleC: 200, firstLayerNozzleC: 205, fan: '100%', fanFullLayer: 3,
+    blurb: 'For miniatures: very thin 0.08 mm layers, slow outer walls, sturdy tree supports that snap off clean. Takes a long time.',
+    presets: { walls: 3, infillDensity: 20, infillPattern: 'cubic', support: 'everywhere', supportAngle: 50, adhesion: 'skirt' },
+  },
+  {
+    id: 'n2_detail', printer: 'neptune2', curaName: 'umm_n2_detail', label: 'Detail',
+    layerMm: 0.12, firstLayerMm: 0.2, nozzleC: 200, firstLayerNozzleC: 205, fan: '100%', fanFullLayer: 3,
+    blurb: 'For vehicles and detailed terrain: 0.12 mm layers, slower walls, fine supports. About half the time of Minis.',
+    presets: { walls: 3, infillDensity: 15, infillPattern: 'cubic', support: 'buildplate', supportAngle: 50, adhesion: 'skirt' },
+  },
+  {
+    id: 'n2_standard', printer: 'neptune2', curaName: 'umm_n2_standard', label: 'Standard',
+    layerMm: 0.16, firstLayerMm: 0.2, nozzleC: 205, firstLayerNozzleC: 210, fan: '100%', fanFullLayer: 3,
+    blurb: 'For everyday prints: 0.16 mm layers, a good balance of looks and speed.',
+    presets: { walls: 3, infillDensity: 15, infillPattern: 'cubic', support: 'buildplate', supportAngle: 55, adhesion: 'skirt' },
+  },
+  {
+    id: 'n2_terrain', printer: 'neptune2', curaName: 'umm_n2_terrain', label: 'Terrain',
+    layerMm: 0.2, firstLayerMm: 0.2, nozzleC: 205, firstLayerNozzleC: 210, fan: '100%', fanFullLayer: 3,
+    blurb: 'For terrain and big flat pieces: 0.2 mm layers, the quickest mode. About a quarter of the time of Minis.',
+    presets: { walls: 3, infillDensity: 15, infillPattern: 'cubic', support: 'buildplate', supportAngle: 60, adhesion: 'skirt' },
+  },
   // MakerBot Replicator+ (2026-12-05): three profiles on UltiMaker's own Replicator+ Fast quality
   // (profiles/replicatorplus/umm_rep_*, engine/resolve.py REPPLUS_PROFILES). Standard is UltiMaker's
   // settings unchanged; Detail and Quick change the layer height and slow down so the Smart Extruder+
@@ -354,7 +412,7 @@ export const SIMPLE_ADHESION = ['skirt', 'brim'];
 
 // Recommended shows these layer heights; Custom has all three (Fine detail is for the few who need it).
 // The Neptune's three are Dalton's own profiles: all three in Recommended.
-export const SIMPLE_QUALITIES = ['high_speed', 'standard', 'neptune_everyday', 'neptune_everyday_020', 'neptune_parts', 'neptune_minis', 'n4plus_minis', 'n4plus_detail', 'n4plus_standard', 'n4plus_terrain', 'rep_detail', 'rep_standard', 'rep_quick'];
+export const SIMPLE_QUALITIES = ['high_speed', 'standard', 'neptune_everyday', 'neptune_everyday_020', 'neptune_parts', 'neptune_minis', 'n4plus_minis', 'n4plus_detail', 'n4plus_standard', 'n4plus_terrain', 'n2_minis', 'n2_detail', 'n2_standard', 'n2_terrain', 'rep_detail', 'rep_standard', 'rep_quick'];
 
 export const WALL_CHOICES = [
   { id: 2, label: '2 walls (1.0 mm)', blurb: 'The class default.' },
@@ -623,7 +681,7 @@ export function safeNamePart(text, fallback = 'model', max = LIMITS.maxNameLengt
  * for the Replicator+).
  */
 export function gcodeFileName(custom, student, model, material, printer) {
-  // Neptune files end in -n3pro / -n4plus: 1.75 mm G-code must never go into a 2.85 mm Workhorse by mistake.
+  // Neptune files end in -n3pro / -n4plus / -n2: 1.75 mm G-code must never go into a 2.85 mm Workhorse by mistake.
   // The Replicator+'s end in -rep and are .makerbot files (fileExtFor).
   const suffix = printerById(printer).fileSuffix ?? materialById(material).suffix;
   const ext = fileExtFor(printer);

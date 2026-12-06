@@ -12,5 +12,6 @@
 !engine/res512/
 !profiles/neptune/
 !profiles/neptune4plus/
+!profiles/neptune2/
 !profiles/replicatorplus/
 !container/run-engine-512.sh

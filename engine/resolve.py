@@ -362,17 +362,42 @@ REPPLUS_PROFILES = {
     "rep_standard": ("umm_rep_standard", "draft", {}),
     "rep_quick": ("umm_rep_quick", "draft", {}),
 }
+# Elegoo Neptune 2 (Matt's, the 4 Plus owner, 2026-12-05; a used, discontinued printer): Cura 5.12's
+# elegoo_neptune_2 with Elegoo's quality files for it (res512/quality/elegoo_neptune_2: global only, as
+# global_quality = True) under the same four modes as his 4 Plus (Dalton: "do the same 4 settings"),
+# written for the Neptune 2's slower Bowden hardware (profiles/neptune2/umm_n2_*). Built blind.
+N2_PROFILES_DIR = os.environ.get("N2_PROFILES", os.path.join(HERE, "..", "profiles", "neptune2"))
+N2_PROFILES = {
+    "n2_minis": ("umm_n2_minis", "fine", {}),
+    "n2_detail": ("umm_n2_detail", "fine", {}),
+    "n2_standard": ("umm_n2_standard", "normal", {}),
+    "n2_terrain": ("umm_n2_terrain", "normal", {}),
+}
 # The printers CuraEngine 5.12 slices (shared/settings.js PRINTERS with engine 'cura512'): Cura
 # machine id, its nozzle variant file, the profile folder and the profiles (id -> as above).
 # Optional: "material" (file in res512/materials, default Generic PLA 1.75), "material_product" (the
 # machine name the material file's <machine_identifier product=...> uses for this printer) and
 # "quality_files" (quality type -> global and extruder quality file in res512/quality; without it the
-# quality layer is Elegoo's elegoo_layer_<layer> files, as for the Neptune 3 Pro).
+# quality layer is Elegoo's elegoo_layer_<layer> files, as for the Neptune 3 Pro; an extruder file of
+# None means the printer has global quality files only) and "definition_changes" (what Cura's Machine
+# Settings box would save for it).
 CURA512_PRINTERS = {
     "neptune3pro": {"machine": NEPTUNE_MACHINE, "variant": "elegoo_neptune_3pro_0.40.inst.cfg",
                     "profiles_dir": NEPTUNE_PROFILES_DIR, "profiles": NEPTUNE_PROFILES},
     "neptune4plus": {"machine": "elegoo_neptune_4plus", "variant": "elegoo_neptune_4plus_0.40.inst.cfg",
                      "profiles_dir": N4PLUS_PROFILES_DIR, "profiles": N4PLUS_PROFILES},
+    # Cura's file says 235 x 235 x 260; Elegoo and every review give 220 x 220 x 250 for the Neptune 2
+    # (the plate is bigger than the reach), so the printer's real size goes where Cura's Machine
+    # Settings box would put it. 0,0 is the front left either way, so the smaller size is always safe.
+    "neptune2": {
+        "machine": "elegoo_neptune_2", "variant": "elegoo_neptune_2_0.40.inst.cfg",
+        "profiles_dir": N2_PROFILES_DIR, "profiles": N2_PROFILES,
+        "quality_files": {q: (f"elegoo_neptune_2/elegoo_neptune_2_{q}.inst.cfg", None) for q in ("draft", "normal", "fine")},
+        # And the machine's default motion, which the engine puts back at the end of the print (just
+        # before the bed swings forward to show it): Elegoo's newer Neptunes' values, not Cura's 4000 / 20.
+        "definition_changes": {"machine_width": "220", "machine_depth": "220", "machine_height": "250",
+                               "machine_acceleration": "1000", "machine_max_jerk_xy": "8"},
+    },
     "replicatorplus": {
         "machine": "ultimaker_replicator_plus", "variant": "ultimaker_replicator_smart_extruder_plus.inst.cfg",
         "profiles_dir": REPPLUS_PROFILES_DIR, "profiles": REPPLUS_PROFILES,
@@ -461,10 +486,10 @@ def resolve_cura512(printer, profile, gl_user=None, ex_user=None):
 
     g_qc = read_cfg(os.path.join(profiles_dir, f"{qc_name}_global.inst.cfg"))
     e_qc = read_cfg(os.path.join(profiles_dir, f"{qc_name}_extruder.inst.cfg"))
-    if "quality_files" in p:  # the Replicator+: UltiMaker's own quality files for that printer
+    if "quality_files" in p:  # the Replicator+ and Neptune 2: the maker's own quality files for that printer
         g_file, e_file = p["quality_files"][layer]
         g_quality = read_cfg(os.path.join(RES512, "quality", g_file))
-        e_quality = read_cfg(os.path.join(RES512, "quality", e_file))
+        e_quality = read_cfg(os.path.join(RES512, "quality", e_file)) if e_file else {}
     else:
         # The Neptune 3 Pro's profiles sit on Elegoo's base quality files (res512/quality); the 4 Plus's on none.
         g_quality = read_cfg(os.path.join(RES512, "quality", f"elegoo_layer_{layer}.inst.cfg")) if layer else {}
@@ -472,7 +497,7 @@ def resolve_cura512(printer, profile, gl_user=None, ex_user=None):
     material, mat_meta = read_material_512(os.path.join(RES512, "materials", p.get("material", "generic_pla_175.xml.fdm_material")),
                                            p.get("material_product", machine))
     variant = read_cfg(os.path.join(RES512, "variants", p["variant"]))
-    g_defchanges = {"extruders_enabled_count": "1"}  # the machine settings file of a one-nozzle printer
+    g_defchanges = {"extruders_enabled_count": "1", **p.get("definition_changes", {})}  # the machine settings file
 
     def typed(d, props_a, props_b=None):
         out = {}
