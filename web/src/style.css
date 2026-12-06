@@ -186,6 +186,9 @@ button.linkbtn:hover:not(:disabled) { color: var(--accent); background: none; }
 .seg.tabs.three { grid-auto-flow: row; grid-template-columns: 1fr 1fr 1.7fr; align-items: stretch; }
 .seg.tabs.three button { font-size: .8rem; line-height: 1.15; white-space: normal; padding: 5px 4px; }
 .seg.tabs .arm-tab { font-size: .72rem !important; }
+/* The printer row wraps: with every printer turned on, one row ran off a phone's edge (2026-12-06). */
+.seg.printer { grid-auto-flow: row; grid-template-columns: repeat(auto-fit, minmax(6.5rem, 1fr)); }
+.seg.printer button { min-width: 0; white-space: normal; line-height: 1.15; overflow-wrap: anywhere; }
 .arm-lock { display: grid; gap: 8px; }
 .arm-lock p { margin: 0; }
 .arm-lock-row { display: grid; grid-template-columns: 1fr auto; gap: 6px; }
@@ -533,8 +536,9 @@ ul.plain { margin: 0; padding-left: 20px; color: var(--muted); }
   .open-group { top: 20px; left: 20px; }
   .open-btn { padding: 7px 11px; }
   /* Tools as a row under Open, so they fit a short view. */
-  .tools { top: 66px; left: 20px; flex-direction: row; padding: 3px; }
-  .tool { width: 40px; padding: 6px 2px; }
+  .tools { top: 66px; left: 20px; flex-direction: row; padding: 3px; max-width: calc(100vw - 40px); }
+  /* Nine 40 px tools are 393 px: on a phone they shrink, or Delete hangs off and the page scrolls sideways. */
+  .tool { width: 40px; flex: 0 1 40px; min-width: 0; padding: 6px 2px; }
   .tool .tl { display: none; }
   .tool-sep { width: 1px; height: auto; margin: 4px 3px; }
   /* The tool panel goes below the view instead of covering it. */
