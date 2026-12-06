@@ -278,13 +278,15 @@ export const QUALITIES = [
   // MakerBot Replicator+ (2026-12-05): three profiles on UltiMaker's own Replicator+ Fast quality
   // (profiles/replicatorplus/umm_rep_*, engine/resolve.py REPPLUS_PROFILES). Standard is UltiMaker's
   // settings unchanged; Detail and Quick change the layer height and slow down so the Smart Extruder+
-  // pushes about the same plastic per second (Quick) or less (Detail). Every mode prints on a raft:
+  // pushes about the same plastic per second (Quick) or less (Detail). Detail is 0.10 mm, MakerBot's finest rated
+  // layer (Dalton 2026-12-05 "finer detail"), with a 0.35 mm outer wall at 20 mm/s and Cura's curve
+  // smoothing halved so small features stay. Every mode prints on a raft:
   // the build plate is not heated (Cura's own default for this printer). Numbers from
   // resolve_cura512('replicatorplus', <id>).
   {
     id: 'rep_detail', printer: 'replicatorplus', curaName: 'umm_rep_detail', label: 'Detail',
-    layerMm: 0.12, firstLayerMm: 0.2, nozzleC: 215, firstLayerNozzleC: 220, fan: '100%', fanFullLayer: 2,
-    blurb: 'Thin 0.12 mm layers, slower, for small or detailed models. About twice the time of Standard.',
+    layerMm: 0.1, firstLayerMm: 0.2, nozzleC: 215, firstLayerNozzleC: 220, fan: '100%', fanFullLayer: 2,
+    blurb: 'The finest it prints: 0.10 mm layers, thin slow outer walls, small curves kept. About two and a half times as long as Standard.',
     presets: { walls: 2, infillDensity: 15, infillPattern: 'grid', support: 'buildplate', supportAngle: 60, adhesion: 'raft' },
   },
   {

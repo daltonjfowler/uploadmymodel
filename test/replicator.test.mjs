@@ -23,7 +23,7 @@ test('the Replicator+ is off until a teacher ticks it', () => {
 });
 
 test('three modes, thinnest first, each on a raft with tree supports from the plate', () => {
-  assert.deepEqual(qualitiesFor('replicatorplus').map((q) => [q.id, q.layerMm]), [['rep_detail', 0.12], ['rep_standard', 0.2], ['rep_quick', 0.28]]);
+  assert.deepEqual(qualitiesFor('replicatorplus').map((q) => [q.id, q.layerMm]), [['rep_detail', 0.1], ['rep_standard', 0.2], ['rep_quick', 0.28]]);
   for (const q of qualitiesFor('replicatorplus')) {
     assert.equal(presetsFor(q.id, 'replicatorplus').adhesion, 'raft', q.id);
     assert.equal(presetsFor(q.id, 'replicatorplus').support, 'buildplate', q.id);

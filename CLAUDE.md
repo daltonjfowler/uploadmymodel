@@ -164,7 +164,8 @@ Container skeleton (`Desktop\uploadmylaser\uploadmylaser`).
   itself (`ultimaker_replicator_plus`, Smart Extruder+ `mk13`, UltiMaker PLA 1.75 at 215 °C from the
   material file's Replicator+ section), so the stack is exactly Cura's: UltiMaker's one quality layer
   (draft, 0.2 mm, `res512/quality/ultimaker_replicator_plus`) under our three profiles
-  `profiles/replicatorplus/umm_rep_*`: Detail 0.12 (60 mm/s), Standard (UltiMaker's values unchanged),
+  `profiles/replicatorplus/umm_rep_*`: Detail 0.10 (MakerBot's finest rated layer; 60 mm/s, outer wall 0.35 mm at 20 mm/s,
+  curve smoothing 0.25/0.02, small features at half speed), Standard (UltiMaker's values unchanged),
   Quick 0.28 (65 mm/s, outer wall 40). Every mode presets a raft (the plate is not heated) and tree
   supports from the plate. Differences from the Neptunes: `machine_center_is_zero` (the engine's moves
   run -147.5..147.5 x -97.5..97.5; server.py `outside_build_volume(..., centre_zero=True)`), and the
