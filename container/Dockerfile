@@ -50,7 +50,8 @@ RUN curl -fsSL -o cura.AppImage "$APPIMAGE512_URL" \
     && R=squashfs-root && mkdir -p /out512 \
     && cp $R/CuraEngine $R/libArcus.so $R/libpolyclipping.so.22 $R/libtbb.so.12 $R/libtbbmalloc.so.2 \
           $R/libtbbmalloc_proxy.so.2 $R/libssl.so.3 $R/libcrypto.so.3 /out512/ \
-    && chmod -R a+rX /out512 \
+    && mkdir -p /out512py && cp $R/pyDulcificum.cpython-312-x86_64-linux-gnu.so /out512py/ \
+    && chmod -R a+rX /out512 /out512py \
     && rm -rf squashfs-root cura.AppImage
 
 # ---- Stage 2: the slicer service ----------------------------------------------------------------
@@ -62,6 +63,9 @@ COPY --from=appimage /out/bin /opt/curaengine
 COPY --from=appimage /out/resources /opt/cura/resources
 COPY --from=appimage512 /out512 /opt/curaengine512
 COPY --chmod=755 container/run-engine-512.sh /opt/curaengine512/run-engine
+# UltiMaker's pyDulcificum from the same AppImage (its Python 3.12 build, no other libraries): turns
+# the Replicator+'s G-code into the .makerbot tool path exactly as Cura 5.12's MakerbotWriter does.
+COPY --from=appimage512 /out512py /opt/curaengine512/python
 # OMP_NUM_THREADS=2: the container has 2 vCPU (wrangler.jsonc), but the engine sees the host's cores and
 # starts a thread per core, which fight over them (1 vCPU: 16.0 s instead of 17.3 s for a Benchy). Keep it
 # equal to the vCPUs.
@@ -71,17 +75,20 @@ ENV LD_LIBRARY_PATH=/opt/curaengine \
     CURA_ENGINE_512=/opt/curaengine512/run-engine \
     RES_OVERLAY= \
     PYTHONUNBUFFERED=1 \
+    PYTHONPATH=/opt/curaengine512/python \
     OMP_NUM_THREADS=2
 # The engine must answer, or the image is broken.
 RUN /opt/curaengine/CuraEngine help 2>&1 | grep -q "Cura_SteamEngine version 4.13.2"
 RUN /opt/curaengine512/run-engine help 2>&1 | grep -q "Cura_SteamEngine version 5.12.0"
+RUN python -c "import pyDulcificum as du; assert '\"move\"' in du.gcode_2_miracle_jtp(';LAYER:0\nG1 X1 Y1 Z0.2 E1\n', nb_extruders=1)"
 WORKDIR /app
 COPY engine/resolve.py engine/run.py engine/test_resolve.py /app/engine/
 COPY engine/reference /app/engine/reference
 COPY engine/res512 /app/engine/res512
 COPY profiles/neptune /app/profiles/neptune
 COPY profiles/neptune4plus /app/profiles/neptune4plus
-COPY container/server.py container/pause.py container/arm_values.json container/class_defaults.json /app/
+COPY profiles/replicatorplus /app/profiles/replicatorplus
+COPY container/server.py container/pause.py container/makerbot.py container/arm_values.json container/class_defaults.json /app/
 # The AppImage's own 4.13.2 files (and the Neptune's 5.12 files) must resolve to exactly the checked
 # references, or stop here.
 RUN python /app/engine/test_resolve.py

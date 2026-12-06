@@ -15,7 +15,7 @@
 // secret) or the old shared TEACHER_KEY secret. Nothing set up = no teacher access.
 
 import {
-  DEFAULT_CLASS_CONFIG, LIMITS, PRINTER, checkAgainstClass, printerById, formatMinutes, gcodeFileName, safeNamePart, summarize,
+  DEFAULT_CLASS_CONFIG, LIMITS, PRINTER, checkAgainstClass, fileExtFor, printerById, formatMinutes, gcodeFileName, safeNamePart, summarize,
   toCuraOverrides, validateClassConfig, validateSettings,
 } from '../shared/settings.js';
 import { armAgainstClass, armIsUsed, toArmOverrides, validateArm } from '../shared/arm.js';
@@ -557,8 +557,11 @@ async function sliceWithEngine(send, stlBytes, settings, { arm = null, fileName,
   return new Response(gcode, {
     status: 200,
     headers: {
-      'content-type': 'text/plain; charset=utf-8',
+      // The Replicator+ gets a .makerbot file (a zip, container/makerbot.py), every other printer G-code.
+      'content-type': fileExtFor(settings.printer) === 'makerbot' ? 'application/octet-stream' : 'text/plain; charset=utf-8',
       'content-disposition': `attachment; filename="${fileName}"`,
+      // Raft layers before the print: a .makerbot tool path numbers them from 0 (the page's preview needs it).
+      'x-raft-layers': res.headers.get('x-raft-layers') ?? '0',
       'cache-control': 'no-store',
       // Headers are Latin-1 only; "·" and friends go URL-encoded (the page decodes them).
       'x-print-summary': encodeURIComponent(summary),

@@ -6,8 +6,9 @@ POST /slice
   header:  x-cura-settings: JSON from shared/settings.js toCuraOverrides() (already checked by the
            Worker against the allow-lists and the teacher's locks; checked again here). With
            "printer": "neptune3pro" / "neptune4plus" it is an Elegoo Neptune (CuraEngine 5.12, see PRINTERS).
-  answer:  200 text/plain G-code, with x-print-time-s, x-filament-m, x-filament-g, x-layers,
-           x-engine-seconds, x-attempts. 400 / 413 / 500 JSON {"error": ...} otherwise.
+  answer:  200 text/plain G-code (for "printer": "replicatorplus" an application/octet-stream
+           .makerbot file, makerbot.py), with x-print-time-s, x-filament-m, x-filament-g, x-layers,
+           x-raft-layers, x-engine-seconds, x-attempts. 400 / 413 / 500 JSON {"error": ...} otherwise.
 GET /health -> {"ok": true, "engine": "<version line>", "engine_neptune": "<5.12 version line>"}
 
 One slice at a time (a lock): tree supports use one core and ~75 MB, and a queue is kinder to a
@@ -29,6 +30,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.join(HERE, "engine"))
 sys.path.insert(0, HERE)
+import makerbot  # noqa: E402
 import pause  # noqa: E402
 import resolve  # noqa: E402
 import run  # noqa: E402
@@ -54,10 +56,16 @@ QUALITY = {"high detail": "high_detail", "standard": "standard", "high speed": "
 # The Elegoo Neptune 4 Plus (a friend's printer, 2026-12-04) is the same kind with its own profile
 # (resolve.CURA512_PRINTERS).
 ENGINE_512 = os.environ.get("CURA_ENGINE_512", r"C:\Program Files\UltiMaker Cura 5.12.0\CuraEngine.exe")
+# The MakerBot Replicator+ (the school's, 2026-12-05) is a CuraEngine 5.12 printer too, with two
+# differences: its 0,0 is the middle of the bed (machine_center_is_zero, so the engine's moves run
+# from -w/2 to +w/2), and it takes a .makerbot file (makerbot.py), not G-code. Its material is
+# UltiMaker PLA 1.75, Cura's only PLA for it.
 PRINTERS = {
     "workhorse": {"bed": (280.0, 280.0, 285.0)},
     "neptune3pro": {"bed": (235.0, 235.0, 280.0), "engine": ENGINE_512},
     "neptune4plus": {"bed": (330.0, 330.0, 387.0), "engine": ENGINE_512},
+    "replicatorplus": {"bed": (295.0, 195.0, 165.0), "engine": ENGINE_512, "centre_zero": True, "makerbot": True,
+                       "material": "ultimaker_pla_175"},
 }
 NEPTUNE_MATERIAL = "generic_pla_175"
 # The filaments (shared/settings.js MATERIALS, engine/resolve.py MATERIALS). Optional in the settings
@@ -130,8 +138,9 @@ def check_settings(raw):
     if not isinstance(printer, str) or printer not in PRINTERS:
         raise Refused(400, "printer")
     neptune = printer in resolve.CURA512_PRINTERS
-    material = s.pop("material", NEPTUNE_MATERIAL if neptune else "polylite_pla")
-    if material not in ({NEPTUNE_MATERIAL} if neptune else MATERIAL_IDS):
+    own = PRINTERS[printer].get("material", NEPTUNE_MATERIAL)  # a 5.12 printer's one material
+    material = s.pop("material", own if neptune else "polylite_pla")
+    if material not in ({own} if neptune else MATERIAL_IDS):
         raise Refused(400, "material")
     extras = set() if neptune else set(ARM_VALUES)
     if not expected <= set(s) or not set(s) <= expected | extras:
@@ -188,19 +197,21 @@ MOVE_LINE = re.compile(rb"^G[01]\b[^;\n]*", re.M)
 AXIS = {axis: re.compile(rb"\b" + axis + rb"(-?\d+(?:\.\d+)?)") for axis in (b"X", b"Y", b"Z")}
 
 
-def outside_build_volume(gcode, bed=(BED_X, BED_Y, 285.0)):
+def outside_build_volume(gcode, bed=(BED_X, BED_Y, 285.0), centre_zero=False):
     """The first move of the layers that leaves the printer's build volume (Workhorse 0..280 x
     0..280 x 0..285 mm, Neptune 3 Pro 0..235 x 0..235 x 0..280, Neptune 4 Plus 0..330 x 0..330 x
-    0..387), or None."""
+    0..387; with centre_zero, the Replicator+, -147.5..147.5 x -97.5..97.5 x 0..165), or None."""
     first = gcode.find(b"\n;LAYER:")
     last = gcode.rfind(b"\n;TIME_ELAPSED:")
     if first < 0 or last < first:
         return None
+    limits = [(-size / 2, size / 2) if centre_zero and axis != b"Z" else (0.0, size)
+              for axis, size in zip((b"X", b"Y", b"Z"), bed)]
     for m in MOVE_LINE.finditer(gcode, first, last):
         line = m.group(0)
-        for axis, hi in zip((b"X", b"Y", b"Z"), bed):
+        for axis, (lo, hi) in zip((b"X", b"Y", b"Z"), limits):
             p = AXIS[axis].search(line)
-            if p and not -0.001 <= float(p.group(1)) <= hi + 0.001:
+            if p and not lo - 0.001 <= float(p.group(1)) <= hi + 0.001:
                 return line.decode(errors="replace")
     return None
 
@@ -341,6 +352,8 @@ class Handler(BaseHTTPRequestHandler):
                 t0 = time.time()
                 timings = {}
                 stl = centred_stl(self.rfile.read(length), bed[:2])
+                # The model's box for a .makerbot file's meta.json, in the engine's centred coordinates.
+                bounds = makerbot.stl_bounds(stl) if printer_of(user).get("makerbot") else None
                 timings["model"] = time.time() - t0
                 # Whoever holds the lock is done within SLICE_BUDGET_S, so waiting longer means trouble.
                 if not lock.acquire(timeout=SLICE_BUDGET_S):
@@ -354,7 +367,8 @@ class Handler(BaseHTTPRequestHandler):
             finally:
                 admitted.release()
             header = res["header"] or ""
-            bad = outside_build_volume(gcode, bed)
+            target = printer_of(user)
+            bad = outside_build_volume(gcode, bed, target.get("centre_zero", False))
             if bad:
                 print(json.dumps({"message": "outside the build volume", "move": bad[:80]}), flush=True)
                 raise Refused(400, "outside")
@@ -362,19 +376,31 @@ class Handler(BaseHTTPRequestHandler):
             time_s = re.search(r";TIME:(\d+)", header)
             metres = re.search(r";Filament used: ([0-9.]+)m", header)
             layers = len(re.findall(rb"^;LAYER:\d+", gcode, re.M))
+            raft_layers = len(re.findall(rb"^;LAYER:-\d+", gcode, re.M))  # a .makerbot tool path numbers them from 0
+            body, kind = gcode, "text/plain; charset=utf-8"
+            if target.get("makerbot"):
+                t = time.time()
+                body = makerbot.pack(
+                    gcode, resolved(quality, user), time_s=int(time_s.group(1)) if time_s else 0,
+                    filament_mm=float(metres.group(1)) * 1000 if metres else 0.0, grams=res["grams"] or 0.0,
+                    bounds=bounds, material_path=resolve.material_path(user["__printer"]))
+                kind = "application/octet-stream"
+                timings["pack"] = time.time() - t
+            gcode = None
             self.send_response(200)
-            self.send_header("content-type", "text/plain; charset=utf-8")
-            self.send_header("content-length", str(len(gcode)))
+            self.send_header("content-type", kind)
+            self.send_header("content-length", str(len(body)))
             self.send_header("x-print-time-s", time_s.group(1) if time_s else "")
             self.send_header("x-filament-m", metres.group(1) if metres else "")
             self.send_header("x-filament-g", f"{res['grams']:.2f}")
             self.send_header("x-layers", str(layers))
+            self.send_header("x-raft-layers", str(raft_layers))
             self.send_header("x-engine-seconds", f"{time.time() - t0:.1f}")
             self.send_header("x-attempts", str(attempts))
             self.send_header("x-pauses-done", ",".join(f"{h:g}@{layer}" for h, layer, _z in paused))
             self.send_header("x-timings", ";".join(f"{k}={v:.2f}" for k, v in timings.items()))
             self.end_headers()
-            self.wfile.write(gcode)
+            self.wfile.write(body)
         except (BrokenPipeError, ConnectionResetError):
             # The caller went away (tab closed, request cancelled): nothing left to answer.
             print(json.dumps({"message": "caller disconnected"}), flush=True)

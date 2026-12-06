@@ -14,6 +14,7 @@ fake_resolve.resolve_cura512 = lambda printer, profile, gl_user=None, ex_user=No
 fake_resolve.CURA512_PRINTERS = {
     "neptune3pro": {"profiles": {"neptune_minis": None, "neptune_everyday": None, "neptune_everyday_020": None, "neptune_parts": None}},
     "neptune4plus": {"profiles": {"n4plus_minis": None, "n4plus_detail": None, "n4plus_standard": None, "n4plus_terrain": None}},
+    "replicatorplus": {"profiles": {"rep_detail": None, "rep_standard": None, "rep_quick": None}},
 }
 fake_run = types.ModuleType("run")
 fake_run.ENGINE = sys.executable  # server.py asks the engine for its version once; any program will do
@@ -221,6 +222,91 @@ class Neptune4PlusSettingsTest(unittest.TestCase):
         key = sorted(server.ARM_VALUES)[0]
         with self.assertRaises(server.Refused):
             server.check_settings(self.settings(**{key: server.ARM_VALUES[key][0]}))
+
+
+class ReplicatorPlusTest(unittest.TestCase):
+    """The school's MakerBot Replicator+: its own profiles and material, 0,0 in the middle of the bed,
+    and a .makerbot file (makerbot.py) instead of G-code."""
+
+    def settings(self, **change):
+        import json
+        s = dict(server.CLASS_DEFAULT_SETTINGS, printer="replicatorplus", quality_type="rep_standard", material="ultimaker_pla_175")
+        s.update(change)
+        return json.dumps({k: v for k, v in s.items() if v is not None})
+
+    def test_its_profile_material_and_bed(self):
+        quality, user = server.check_settings(self.settings())
+        self.assertEqual((quality, user["__printer"], user["__material"]), ("rep_standard", "replicatorplus", "ultimaker_pla_175"))
+        p = server.printer_of(user)
+        self.assertEqual(p["bed"], (295.0, 195.0, 165.0))
+        self.assertTrue(p["engine"] and p["centre_zero"] and p["makerbot"])
+
+    def test_other_printers_profiles_and_materials_are_refused(self):
+        for bad in ({"quality_type": "neptune_everyday"}, {"quality_type": "standard"}, {"material": "generic_pla_175"},
+                    {"material": "polylite_pla"}):
+            with self.assertRaises(server.Refused):
+                server.check_settings(self.settings(**bad))
+
+    def test_its_build_volume_is_centred(self):
+        bed = server.PRINTERS["replicatorplus"]["bed"]
+        inside = b"\n;LAYER:0\nG1 X-140 Y-90 Z0.3 E1\nG1 X140 Y90 Z160 E2\n;TIME_ELAPSED:1\n"
+        self.assertIsNone(server.outside_build_volume(inside, bed, centre_zero=True))
+        for bad in (b"X-150 Y0", b"X150 Y0", b"X0 Y-100", b"X0 Y100"):
+            g = b"\n;LAYER:0\nG1 " + bad + b" Z0.3 E1\n;TIME_ELAPSED:1\n"
+            self.assertIsNotNone(server.outside_build_volume(g, bed, centre_zero=True), bad)
+        # Not centred (every other printer): negative is outside.
+        self.assertIsNotNone(server.outside_build_volume(inside, bed))
+
+
+class MakerbotFileTest(unittest.TestCase):
+    """makerbot.py without pyDulcificum (only in the slicer image): meta.json, the box, the pictures."""
+
+    def setUp(self):
+        import makerbot
+        self.mb = makerbot
+        self._du = makerbot._dulcificum
+        makerbot._dulcificum = lambda: types.SimpleNamespace(__version__="5.10.0")
+
+    def tearDown(self):
+        self.mb._dulcificum = self._du
+
+    def stl(self, corners):
+        import struct
+        out = bytearray(84 + 50 * len(corners))
+        struct.pack_into("<I", out, 80, len(corners))
+        for i, tri in enumerate(corners):
+            struct.pack_into("<12fH", out, 84 + i * 50, 0, 0, 1, *[c for v in tri for c in v], 0)
+        return bytes(out)
+
+    def resolved(self):
+        return {"global": {"machine_width": "295", "machine_depth": "195", "material_bed_temperature": "60",
+                           "build_volume_temperature": "28"},
+                "extruder0": {"default_material_print_temperature": "215"}}
+
+    def test_the_box_of_the_model(self):
+        stl = self.stl([[(-10, -5, 0), (20, 5, 0), (0, 0, 30)]])
+        self.assertEqual(self.mb.stl_bounds(stl), (-10, 20, -5, 5, 0, 30))
+
+    def test_meta_json_is_what_cura_writes_for_the_replicator_plus(self):
+        m = self.mb.meta_json(self.resolved(), time_s=5496, filament_mm=8060.13, grams=24.04,
+                              bounds=(-10, 20, -5, 7, 0, 30), material_id="pla")
+        self.assertEqual((m["bot_type"], m["tool_type"], m["tool_types"], m["material"], m["version"]),
+                         ("replicator_b", "mk13", ["mk13"], "pla", "3.0.0"))
+        self.assertEqual((m["extruder_temperature"], m["platform_temperature"], m["build_plane_temperature"]), (215, 60, 28))
+        self.assertEqual((m["duration_s"], m["commanded_duration_s"], m["extrusion_distance_mm"]), (5496, 5496, 8060.13))
+        # Cura's scene has the front at +z: the printer's y comes out flipped.
+        self.assertEqual(m["bounding_box"], {"x_min": -10, "x_max": 20, "y_min": -7, "y_max": 5, "z_min": 0, "z_max": 30})
+        self.assertEqual(m["preferences"]["instance0"], {"machineBounds": [147.5, 97.5, -147.5, -97.5], "printMode": "default"})
+        self.assertEqual(m["miracle_config"]["pyDulcificum_version"], "5.10.0")
+
+    def test_preview_pictures_are_pngs_of_the_walls(self):
+        g = (b";LAYER:-1\n;TYPE:SUPPORT\nG1 X0 Y0 Z0.3 E1\nG1 X50 Y0 E2\n"  # raft: left out
+             b";LAYER:0\n;TYPE:WALL-OUTER\nG0 X0 Y0 Z0.5\nG1 X10 Y0 E3\nG1 X10 Y10 E4\n;TYPE:FILL\nG1 X0 Y0 E5\n"
+             b"G10\nG1 X5 Y5 E6\n")
+        self.assertEqual(self.mb.toolpath_lines(g), [(0.0, 0.0, 10.0, 0.0, 0.5), (10.0, 0.0, 10.0, 10.0, 0.5)])
+        png = self.mb.render_png(self.mb.toolpath_lines(g), 140, 106)
+        self.assertTrue(png.startswith(b"\x89PNG\r\n\x1a\n"))
+        self.assertEqual(png[16:24], (140).to_bytes(4, "big") + (106).to_bytes(4, "big"))
 
 
 if __name__ == "__main__":

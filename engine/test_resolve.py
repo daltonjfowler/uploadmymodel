@@ -33,4 +33,8 @@ for profile in resolve.NEPTUNE_PROFILES:
 # against his own Cura 5.10.2 G-code (speeds per line type, temperatures, fan, retraction, start/end).
 for profile in resolve.N4PLUS_PROFILES:
     ok = check(profile, resolve.resolve_cura512("neptune4plus", profile), f"resolved_{profile}_512.json") and ok
+# MakerBot Replicator+ (the school's): UltiMaker's own Cura 5.12 files for it (res512) and our three
+# profiles in profiles/replicatorplus/.
+for profile in resolve.REPPLUS_PROFILES:
+    ok = check(profile, resolve.resolve_cura512("replicatorplus", profile), f"resolved_{profile}_512.json") and ok
 sys.exit(0 if ok else 1)

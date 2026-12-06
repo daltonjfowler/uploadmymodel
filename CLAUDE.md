@@ -159,6 +159,24 @@ Container skeleton (`Desktop\uploadmylaser\uploadmylaser`).
   engine's heat-up lines like Cura 5.12 (`material_*_temp_prepend` from the start G-code) and works out
   Cura 5 sums like `Y{machine_depth - 5}` (only for the 5.12 printers). Checked against his G-code:
   engine/res512/SOURCE.md. References `engine/reference/resolved_n4plus_*_512.json`.
+- MakerBot Replicator+ (the school's, 2026-12-05; shared/settings.js `REPLICATORPLUS`): a fourth
+  `cura512` printer, built blind (no real printer or sample file checked yet). Cura 5.12 supports it
+  itself (`ultimaker_replicator_plus`, Smart Extruder+ `mk13`, UltiMaker PLA 1.75 at 215 °C from the
+  material file's Replicator+ section), so the stack is exactly Cura's: UltiMaker's one quality layer
+  (draft, 0.2 mm, `res512/quality/ultimaker_replicator_plus`) under our three profiles
+  `profiles/replicatorplus/umm_rep_*`: Detail 0.12 (60 mm/s), Standard (UltiMaker's values unchanged),
+  Quick 0.28 (65 mm/s, outer wall 40). Every mode presets a raft (the plate is not heated) and tree
+  supports from the plate. Differences from the Neptunes: `machine_center_is_zero` (the engine's moves
+  run -147.5..147.5 x -97.5..97.5; server.py `outside_build_volume(..., centre_zero=True)`), and the
+  printer reads a **.makerbot** file, not G-code: `container/makerbot.py` packs it like Cura's
+  MakerbotWriter (meta.json, print.jsontoolpath from UltiMaker's pyDulcificum taken from the same Cura
+  AppImage (Python 3.12 build, Dockerfile), 7 preview PNGs drawn from the G-code, slicemetadata.json).
+  pyDulcificum drops M140/M190 (no bed heater); the printer heats from meta.json. Files end in
+  `-rep.makerbot`, carried on a **USB stick** (`fileExtFor`, `storageFor`: the page's wording, the save
+  dialog and the eject reminder follow). The page previews the tool path (web/src/gcode.js
+  `jsonToolpathToGcode`, read in 4 MB pieces; the slicer's `x-raft-layers` header says how many raft
+  layers come first). Bed 295 x 195 x 165, edge margin 10 (raft 6.5). References
+  `engine/reference/resolved_rep_*_512.json`; tests test/replicator.test.mjs, container/test_server.py.
 - Use this app's own KV namespace when one is added. Never reuse uploadmycode's or uploadmylaser's.
 
 ## Commands

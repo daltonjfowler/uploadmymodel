@@ -92,9 +92,51 @@ export const NEPTUNE4PLUS = {
   teacherNote: 'Minis, Detail, Standard and Terrain profiles (Warhammer 40k)',
 };
 
-export const PRINTERS = [PRINTER, NEPTUNE, NEPTUNE4PLUS];
+// The school's MakerBot Replicator+ (Dalton 2026-12-05: "printer is not good, maybe we can make it
+// better"; MakerBot's own web slicer worked, but badly). Cura 5.12 supports it itself
+// (ultimaker_replicator_plus: Smart Extruder+, UltiMaker PLA 1.75), so it slices exactly as desktop
+// Cura would, with tree supports instead of MakerBot's straight ones. It takes a .makerbot file
+// (container/makerbot.py packs it like Cura's MakerbotWriter) from a USB stick, not G-code from a card.
+export const REPLICATORPLUS = {
+  id: 'replicatorplus',
+  name: 'MakerBot Replicator+',
+  short: 'Replicator+',
+  toolHead: 'Smart Extruder+ (0.4 mm)',
+  material: 'MakerBot / UltiMaker PLA',
+  filamentMm: 1.75,
+  // Cura 5.12 ultimaker_replicator_plus.def.json. The raft reaches 6.5 mm past the model
+  // (raft_margin), so the margin is that plus a little.
+  bed: { x: 295, y: 195, z: 165 },
+  edgeMarginMm: 10,
+  supportAngleDeg: 60,
+  wallMm: 0.4, // line_width = nozzle
+  usbCopy: false,
+  arm: false,
+  engine: 'cura512',
+  fileSuffix: 'rep',
+  fileExt: 'makerbot', // not G-code: the printer reads only .makerbot files
+  storage: 'USB stick', // the Replicator+ has a USB port on the front, no card slot
+  curaMaterial: 'ultimaker_pla_175', // container/server.py PRINTERS: its one material
+  defaultQuality: 'rep_standard',
+  bedC: null, // the build plate is not heated
+  startText: 'The printer heats up and levels itself (MakerBot firmware)',
+  endText: 'The printer cools down and parks itself',
+  teacherNote: 'Cura\'s own MakerBot settings, tree supports, raft',
+};
 
-/** True for the printers CuraEngine 5.12 slices (the Neptunes): their own profiles, Generic PLA only. */
+export const PRINTERS = [PRINTER, NEPTUNE, NEPTUNE4PLUS, REPLICATORPLUS];
+
+/** The file a printer reads: "gcode", or "makerbot" for the Replicator+. */
+export function fileExtFor(printerId) {
+  return printerById(printerId).fileExt ?? 'gcode';
+}
+
+/** Where the student carries the file: "SD card", or "USB stick" for the Replicator+. */
+export function storageFor(printerId) {
+  return printerById(printerId).storage ?? 'SD card';
+}
+
+/** True for the printers CuraEngine 5.12 slices (the Neptunes, the Replicator+): their own profiles and one material. */
 export function isCura512(printerId) {
   return printerById(printerId).engine === 'cura512';
 }
@@ -233,6 +275,30 @@ export const QUALITIES = [
     blurb: 'For terrain and big flat pieces: 0.2 mm layers at the printer\'s fast speeds. Several times quicker than Minis.',
     presets: { walls: 3, infillDensity: 15, infillPattern: 'cubic', support: 'buildplate', supportAngle: 60, adhesion: 'skirt' },
   },
+  // MakerBot Replicator+ (2026-12-05): three profiles on UltiMaker's own Replicator+ Fast quality
+  // (profiles/replicatorplus/umm_rep_*, engine/resolve.py REPPLUS_PROFILES). Standard is UltiMaker's
+  // settings unchanged; Detail and Quick change the layer height and slow down so the Smart Extruder+
+  // pushes about the same plastic per second (Quick) or less (Detail). Every mode prints on a raft:
+  // the build plate is not heated (Cura's own default for this printer). Numbers from
+  // resolve_cura512('replicatorplus', <id>).
+  {
+    id: 'rep_detail', printer: 'replicatorplus', curaName: 'umm_rep_detail', label: 'Detail',
+    layerMm: 0.12, firstLayerMm: 0.2, nozzleC: 215, firstLayerNozzleC: 220, fan: '100%', fanFullLayer: 2,
+    blurb: 'Thin 0.12 mm layers, slower, for small or detailed models. About twice the time of Standard.',
+    presets: { walls: 2, infillDensity: 15, infillPattern: 'grid', support: 'buildplate', supportAngle: 60, adhesion: 'raft' },
+  },
+  {
+    id: 'rep_standard', printer: 'replicatorplus', curaName: 'umm_rep_standard', label: 'Standard',
+    layerMm: 0.2, firstLayerMm: 0.2, nozzleC: 215, firstLayerNozzleC: 220, fan: '100%', fanFullLayer: 2,
+    blurb: 'UltiMaker\'s own Replicator+ settings (0.2 mm), with tree supports that snap off clean.',
+    presets: { walls: 2, infillDensity: 15, infillPattern: 'grid', support: 'buildplate', supportAngle: 60, adhesion: 'raft' },
+  },
+  {
+    id: 'rep_quick', printer: 'replicatorplus', curaName: 'umm_rep_quick', label: 'Quick',
+    layerMm: 0.28, firstLayerMm: 0.2, nozzleC: 215, firstLayerNozzleC: 220, fan: '100%', fanFullLayer: 2,
+    blurb: 'Thick 0.28 mm layers for big, simple parts. Faster, with rougher sides.',
+    presets: { walls: 2, infillDensity: 15, infillPattern: 'grid', support: 'buildplate', supportAngle: 60, adhesion: 'raft' },
+  },
 ];
 
 /**
@@ -286,7 +352,7 @@ export const SIMPLE_ADHESION = ['skirt', 'brim'];
 
 // Recommended shows these layer heights; Custom has all three (Fine detail is for the few who need it).
 // The Neptune's three are Dalton's own profiles: all three in Recommended.
-export const SIMPLE_QUALITIES = ['high_speed', 'standard', 'neptune_everyday', 'neptune_everyday_020', 'neptune_parts', 'neptune_minis', 'n4plus_minis', 'n4plus_detail', 'n4plus_standard', 'n4plus_terrain'];
+export const SIMPLE_QUALITIES = ['high_speed', 'standard', 'neptune_everyday', 'neptune_everyday_020', 'neptune_parts', 'neptune_minis', 'n4plus_minis', 'n4plus_detail', 'n4plus_standard', 'n4plus_terrain', 'rep_detail', 'rep_standard', 'rep_quick'];
 
 export const WALL_CHOICES = [
   { id: 2, label: '2 walls (1.0 mm)', blurb: 'The class default.' },
@@ -403,9 +469,9 @@ function neptuneLockedRows(settings) {
   const q = qualityById(settings?.quality, p.id);
   return [
   { section: 'Material', rows: [
-    ['Filament', 'Generic PLA, 1.75 mm'],
+    ['Filament', `${p.material}, ${p.filamentMm} mm`],
     ['Nozzle temperature', `${q.nozzleC} °C (${q.firstLayerNozzleC} °C first layer)`],
-    ['Bed temperature', `${p.bedC} °C`],
+    ['Bed temperature', p.bedC == null ? 'Not heated (the raft holds the print)' : `${p.bedC} °C`],
   ] },
   { section: 'Speed', rows: [
     ['Print speed', `From the ${q.curaName} profile`],
@@ -493,7 +559,7 @@ export function toCuraOverrides(settings) {
     support_infill_rate: TREE_SUPPORT_INFILL,
     support_angle: s.supportAngle,
     adhesion_type: s.adhesion,
-    material: neptune ? 'generic_pla_175' : materialById(s.material).id,
+    material: neptune ? (printerById(s.printer).curaMaterial ?? 'generic_pla_175') : materialById(s.material).id,
   };
   // Only for the Neptunes, so a Workhorse request is exactly what an older slicer expects.
   if (neptune) out.printer = printerById(s.printer).id;
@@ -551,20 +617,23 @@ export function safeNamePart(text, fallback = 'model', max = LIMITS.maxNameLengt
 
 /**
  * The file name for the SD card. The student's own name for the file if they typed one, else
- * "student-model". Always plain letters, digits and dashes, and it always ends in ".gcode".
+ * "student-model". Always plain letters, digits and dashes, and it always ends in ".gcode" (".makerbot"
+ * for the Replicator+).
  */
 export function gcodeFileName(custom, student, model, material, printer) {
   // Neptune files end in -n3pro / -n4plus: 1.75 mm G-code must never go into a 2.85 mm Workhorse by mistake.
+  // The Replicator+'s end in -rep and are .makerbot files (fileExtFor).
   const suffix = printerById(printer).fileSuffix ?? materialById(material).suffix;
+  const ext = fileExtFor(printer);
   const withSuffix = (base) => {
     if (!suffix || base.endsWith(`-${suffix}`)) return base;
     return `${base.slice(0, LIMITS.maxFileNameLength - suffix.length - 1).replace(/-$/, '')}-${suffix}`;
   };
-  const own = safeNamePart(String(custom ?? '').replace(/\.gcode$/i, ''), '', LIMITS.maxFileNameLength);
-  if (own) return `${withSuffix(own)}.gcode`;
+  const own = safeNamePart(String(custom ?? '').replace(/\.(gcode|makerbot)$/i, ''), '', LIMITS.maxFileNameLength);
+  if (own) return `${withSuffix(own)}.${ext}`;
   const who = safeNamePart(student, '');
   const what = safeNamePart(model, 'model');
-  return `${withSuffix(safeNamePart(`${who ? `${who}-` : ''}${what}`, 'model', LIMITS.maxFileNameLength))}.gcode`;
+  return `${withSuffix(safeNamePart(`${who ? `${who}-` : ''}${what}`, 'model', LIMITS.maxFileNameLength))}.${ext}`;
 }
 
 // ---- The teacher's class setup (stored in KV, set on /teacher/) -------------------------------

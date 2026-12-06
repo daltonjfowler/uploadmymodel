@@ -59,6 +59,22 @@ printer"; he prints Warhammer 40k minis and terrain). `profiles/neptune4plus/umm
 knocked over, the print turns to spaghetti or a blob round the nozzle), 2 support walls, travel
 avoids supports, a higher Z hop, a 0.2 mm first layer, slow outer walls only. Not test-printed.
 
+Added 2026-12-05 for the school's **MakerBot Replicator+**, copied the same way from Cura 5.12.0 on
+Dalton's PC:
+
+| here | in Cura's resources |
+| --- | --- |
+| `definitions/ultimaker.def.json`, `ultimaker_replicator_plus.def.json` | `definitions/` |
+| `extruders/ultimaker_replicator_extruder.def.json` | `extruders/` |
+| `variants/ultimaker_replicator_smart_extruder_plus.inst.cfg` | `variants/` |
+| `quality/ultimaker_replicator_plus/um_replicator_plus_global_Draft_Quality.inst.cfg`, `um_replicator_b_smartextruder_plus_um-pla-175_0.2mm.inst.cfg` | `quality/ultimaker_replicator_plus/` |
+| `materials/ultimaker_pla_175.xml.fdm_material` | `materials/` |
+
+The .makerbot packing (container/makerbot.py) follows Cura 5.12.0's `plugins/MakerbotWriter/MakerbotWriter.py`
+and uses `pyDulcificum.cpython-312-x86_64-linux-gnu.so` (version 5.10.0) from the same Linux AppImage,
+copied by container/Dockerfile, unchanged. Our three profiles (`profiles/replicatorplus/umm_rep_*`)
+were written for this site. Not test-printed.
+
 ## License
 
 These files are **unmodified** copies, licensed under the **GNU Lesser General Public License v3.0**

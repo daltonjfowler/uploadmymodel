@@ -350,13 +350,36 @@ N4PLUS_PROFILES = {
     "n4plus_standard": ("umm_n4plus_standard", None, {}),
     "n4plus_terrain": ("umm_n4plus_terrain", None, {}),
 }
+# MakerBot Replicator+ (Dalton 2026-12-05: the school's, "printer is not good, maybe we can make it
+# better"). Cura 5.12 supports it itself (ultimaker_replicator_plus, Smart Extruder+, UltiMaker PLA
+# 1.75), so the stack is exactly Cura's: its one quality layer is "draft" (Fast, 0.2 mm) with UltiMaker's
+# files in res512/quality/ultimaker_replicator_plus, and our three profiles (profiles/replicatorplus/
+# umm_rep_*) sit on it as quality_changes do. The printer takes .makerbot files, not G-code
+# (container/makerbot.py packs them like Cura's MakerbotWriter).
+REPPLUS_PROFILES_DIR = os.environ.get("REPPLUS_PROFILES", os.path.join(HERE, "..", "profiles", "replicatorplus"))
+REPPLUS_PROFILES = {
+    "rep_detail": ("umm_rep_detail", "draft", {}),
+    "rep_standard": ("umm_rep_standard", "draft", {}),
+    "rep_quick": ("umm_rep_quick", "draft", {}),
+}
 # The printers CuraEngine 5.12 slices (shared/settings.js PRINTERS with engine 'cura512'): Cura
-# machine id, its 0.4 mm nozzle variant file, the profile folder and the profiles (id -> as above).
+# machine id, its nozzle variant file, the profile folder and the profiles (id -> as above).
+# Optional: "material" (file in res512/materials, default Generic PLA 1.75), "material_product" (the
+# machine name the material file's <machine_identifier product=...> uses for this printer) and
+# "quality_files" (quality type -> global and extruder quality file in res512/quality; without it the
+# quality layer is Elegoo's elegoo_layer_<layer> files, as for the Neptune 3 Pro).
 CURA512_PRINTERS = {
     "neptune3pro": {"machine": NEPTUNE_MACHINE, "variant": "elegoo_neptune_3pro_0.40.inst.cfg",
                     "profiles_dir": NEPTUNE_PROFILES_DIR, "profiles": NEPTUNE_PROFILES},
     "neptune4plus": {"machine": "elegoo_neptune_4plus", "variant": "elegoo_neptune_4plus_0.40.inst.cfg",
                      "profiles_dir": N4PLUS_PROFILES_DIR, "profiles": N4PLUS_PROFILES},
+    "replicatorplus": {
+        "machine": "ultimaker_replicator_plus", "variant": "ultimaker_replicator_smart_extruder_plus.inst.cfg",
+        "profiles_dir": REPPLUS_PROFILES_DIR, "profiles": REPPLUS_PROFILES,
+        "material": "ultimaker_pla_175.xml.fdm_material", "material_product": "UltiMaker Replicator+",
+        "quality_files": {"draft": ("ultimaker_replicator_plus/um_replicator_plus_global_Draft_Quality.inst.cfg",
+                                    "ultimaker_replicator_plus/um_replicator_b_smartextruder_plus_um-pla-175_0.2mm.inst.cfg")},
+    },
 }
 # Cura 5.12 XmlMaterialProfile.__material_settings_setting_map (only keys our material file has
 # matter, but keep the whole list so a new file cannot slip a key past us).
@@ -382,7 +405,7 @@ def find_def_512(def_id):
 
 
 def read_material_512(path, machine):
-    ns = {"m": "http://www.ultimaker.com/material"}
+    ns = {"m": "http://www.ultimaker.com/material", "cura": "http://www.ultimaker.com/cura"}
     root = ET.parse(path).getroot()
     out = {"material_diameter": root.find("m:properties/m:diameter", ns).text}
     settings = root.find("m:settings", ns)
@@ -394,6 +417,10 @@ def read_material_512(path, machine):
             for s in mach.findall("m:setting", ns):
                 if s.get("key") in MATERIAL_MAP_512:
                     out[MATERIAL_MAP_512[s.get("key")]] = s.text
+            # Cura's own setting keys, as XmlMaterialProfile takes them (e.g. the Replicator+'s
+            # material_final_print_temperature). Generic PLA has none outside other printers' sections.
+            for s in mach.findall("cura:setting", ns):
+                out[s.get("key")] = s.text
     guid = root.find("m:metadata/m:GUID", ns).text
     brand = root.find("m:metadata/m:name/m:brand", ns).text
     material = root.find("m:metadata/m:name/m:material", ns).text
@@ -409,6 +436,11 @@ def read_material_512(path, machine):
         "density": float(root.find("m:properties/m:density", ns).text),
     }
     return out, meta
+
+
+def material_path(printer):
+    """The material file a CURA512_PRINTERS printer slices with."""
+    return os.path.join(RES512, "materials", CURA512_PRINTERS[printer].get("material", "generic_pla_175.xml.fdm_material"))
 
 
 def resolve_neptune(profile="neptune_everyday", gl_user=None, ex_user=None):
@@ -429,10 +461,16 @@ def resolve_cura512(printer, profile, gl_user=None, ex_user=None):
 
     g_qc = read_cfg(os.path.join(profiles_dir, f"{qc_name}_global.inst.cfg"))
     e_qc = read_cfg(os.path.join(profiles_dir, f"{qc_name}_extruder.inst.cfg"))
-    # Only the Neptune 3 Pro has profiles on a quality layer (Elegoo's base files, res512/quality).
-    g_quality = read_cfg(os.path.join(RES512, "quality", f"elegoo_layer_{layer}.inst.cfg")) if layer else {}
-    e_quality = read_cfg(os.path.join(RES512, "quality", "pla", f"elegoo_pla_nozzle_0.40_layer_{layer}.inst.cfg")) if layer else {}
-    material, mat_meta = read_material_512(os.path.join(RES512, "materials", "generic_pla_175.xml.fdm_material"), machine)
+    if "quality_files" in p:  # the Replicator+: UltiMaker's own quality files for that printer
+        g_file, e_file = p["quality_files"][layer]
+        g_quality = read_cfg(os.path.join(RES512, "quality", g_file))
+        e_quality = read_cfg(os.path.join(RES512, "quality", e_file))
+    else:
+        # The Neptune 3 Pro's profiles sit on Elegoo's base quality files (res512/quality); the 4 Plus's on none.
+        g_quality = read_cfg(os.path.join(RES512, "quality", f"elegoo_layer_{layer}.inst.cfg")) if layer else {}
+        e_quality = read_cfg(os.path.join(RES512, "quality", "pla", f"elegoo_pla_nozzle_0.40_layer_{layer}.inst.cfg")) if layer else {}
+    material, mat_meta = read_material_512(os.path.join(RES512, "materials", p.get("material", "generic_pla_175.xml.fdm_material")),
+                                           p.get("material_product", machine))
     variant = read_cfg(os.path.join(RES512, "variants", p["variant"]))
     g_defchanges = {"extruders_enabled_count": "1"}  # the machine settings file of a one-nozzle printer
 

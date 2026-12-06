@@ -77,9 +77,12 @@ by [meshoptimizer](https://github.com/zeux/meshoptimizer) (all MIT). Print profi
 unmodified Cura LulzBot Edition 4.13.2 resource files (LGPL-3.0, see
 [engine/res4132/SOURCE.md](engine/res4132/SOURCE.md) and [NOTICE](NOTICE)). The container runs
 unmodified CuraEngine (AGPL-3.0, source at https://gitlab.com/lulzbot3d/cura-le/cura-engine-le).
+The Elegoo Neptunes and the MakerBot Replicator+ use unmodified UltiMaker Cura 5.12.0 files and
+CuraEngine, and UltiMaker's pyDulcificum for .makerbot files (see
+[engine/res512/SOURCE.md](engine/res512/SOURCE.md) and [NOTICE](NOTICE)).
 
-Independent school project. Not affiliated with or endorsed by FAME 3D / LulzBot, UltiMaker (Cura)
-or Polymaker. Names are trademarks of their owners.
+Independent school project. Not affiliated with or endorsed by FAME 3D / LulzBot, UltiMaker (Cura),
+MakerBot, Elegoo or Polymaker. Names are trademarks of their owners.
 
 ## License
 

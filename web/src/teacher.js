@@ -176,7 +176,7 @@ function renderPrinters() {
       const on = new Set(PRINTERS.filter((x) => x.id === 'workhorse' || document.querySelector(`[data-printer="${x.id}"]`)?.checked).map((x) => x.id));
       config.printers = PRINTERS.map((x) => x.id).filter((id) => on.has(id));
     });
-    label.append(box, el('span', {}, `${p.name} too (${p.toolHead}, ${p.material} ${p.filamentMm} mm, ${p.teacherNote}; bed ${p.bed.x} × ${p.bed.y} mm, files end in -${p.fileSuffix})`));
+    label.append(box, el('span', {}, `${p.name} too (${p.toolHead}, ${p.material} ${p.filamentMm} mm, ${p.teacherNote}; bed ${p.bed.x} × ${p.bed.y} mm, files end in -${p.fileSuffix}${p.fileExt ? `.${p.fileExt}` : ''})`));
     $('#printers').append(label);
   }
 }

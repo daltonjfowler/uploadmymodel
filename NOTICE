@@ -24,6 +24,24 @@ Cura LulzBot Edition 4.13.2 AppImage at build time (checked by sha256) and runs 
 unchanged.
 Source: https://gitlab.com/lulzbot3d/cura-le/cura-engine-le
 
+UltiMaker Cura 5.12 resource files (LGPL-3.0)
+---------------------------------------------
+engine/res512/ holds unmodified resource files from UltiMaker Cura 5.12.0 (the Elegoo Neptune and
+MakerBot Replicator+ printers), licensed under the GNU Lesser General Public License v3.0. Copyright
+UltiMaker and contributors (the Elegoo files: Elegoo). The licence texts are next to them
+(engine/res512/COPYING.LESSER and engine/res512/COPYING); where they come from is in
+engine/res512/SOURCE.md. Settings resolved from them (engine/reference/resolved_*_512.json) are
+LGPL-3.0-derived data, not MIT.
+Source: https://github.com/Ultimaker/Cura (tag 5.12.0), https://github.com/Ultimaker/fdm_materials
+
+CuraEngine 5.12 and pyDulcificum, not in this repo
+---------------------------------------------------
+container/Dockerfile downloads the official, unmodified UltiMaker Cura 5.12.0 Linux AppImage at build
+time (checked by sha256) and runs its CuraEngine (AGPL-3.0) unchanged, and uses its pyDulcificum
+library (UltiMaker's G-code to MakerBot tool path converter) unchanged for .makerbot files.
+container/makerbot.py follows the file layout of Cura 5.12.0's MakerbotWriter plugin (LGPL-3.0).
+Source: https://github.com/Ultimaker/CuraEngine, https://github.com/Ultimaker/libDulcificum
+
 3DBenchy
 --------
 test/golden/ is G-code of the 3DBenchy test model (the mesh name in the file). 3DBenchy is
@@ -39,5 +57,5 @@ Their full licence notices are served with the site at /licenses.txt (web/public
 
 Trademarks
 ----------
-Independent school project. Not affiliated with or endorsed by FAME 3D / LulzBot, UltiMaker (Cura)
-or Polymaker. Names are trademarks of their owners.
+Independent school project. Not affiliated with or endorsed by FAME 3D / LulzBot, UltiMaker (Cura),
+MakerBot, Elegoo or Polymaker. Names are trademarks of their owners.

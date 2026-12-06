@@ -3,10 +3,13 @@
 // (STL/OBJ/3MF), shared/settings.js (what may be changed; the Worker checks the same list).
 
 import './style.css';
-import { LIMITS, PRINTER, formatMinutes, gcodeFileName, materialById, printerById, summarize } from '../../shared/settings.js';
+import {
+  LIMITS, PRINTER, fileExtFor, formatMinutes, gcodeFileName, materialById, printerById, qualityById, storageFor, summarize,
+} from '../../shared/settings.js';
 import { Vector3 } from 'three';
 import { $, confirmDialog, el, esc, fmt } from './dom.js';
-import { LINE_TYPES, filamentGrams, formatDuration, parseGcode } from './gcode.js';
+import { LINE_TYPES, filamentGrams, formatDuration, jsonToolpathToGcode, parseGcode } from './gcode.js';
+import { unzipSync } from 'three/addons/libs/fflate.module.js';
 import {
   DEFAULTS as PICTURE_DEFAULTS, KINDS as PICTURE_KINDS, PICTURE_ACCEPT, gridFor, grayGrid, inkOf, isPicture, picturePlate, plateSize, readPicture, stretch,
 } from './image-plate.js';
@@ -1744,7 +1747,7 @@ function plateName() {
 }
 
 function defaultFileName() {
-  return gcodeFileName('', studentName(), plateName(), panel.value.material, panel.value.printer).replace(/\.gcode$/, '');
+  return gcodeFileName('', studentName(), plateName(), panel.value.material, panel.value.printer).replace(/\.(gcode|makerbot)$/, '');
 }
 
 function renderAction() {
@@ -1797,7 +1800,7 @@ function renderAction() {
     customFileName = fileInput.value;
     $('#fileNamePreview').textContent = fileName();
   });
-  fileWrap.append(fileInput, el('span', { class: 'file-ext', 'aria-hidden': 'true' }, '.gcode'));
+  fileWrap.append(fileInput, el('span', { class: 'file-ext', 'aria-hidden': 'true' }, `.${fileExtFor(panel.value.printer)}`));
   fileRow.append(fileWrap);
   card.append(fileRow);
   const fn = el('p', { class: 'file-name' });
@@ -1890,20 +1893,21 @@ function renderAction() {
     card.append(usbBox());
     return;
   } else if (slice.state === 'done' && slice.download) {
+    const where = storageFor(panel.value.printer); // "SD card", or "USB stick" for the Replicator+
     const r = el('div', { class: 'result ok' });
-    r.innerHTML = `<strong>✓ Ready for the SD card</strong>${slice.stats ? `<p>${esc(slice.stats)}</p>` : ''}${slice.pauses?.text ? `<p>🎨 ${esc(slice.pauses.text)}</p>` : ''}`;
+    r.innerHTML = `<strong>✓ Ready for the ${where}</strong>${slice.stats ? `<p>${esc(slice.stats)}</p>` : ''}${slice.pauses?.text ? `<p>🎨 ${esc(slice.pauses.text)}</p>` : ''}`;
     card.append(r);
-    const save = el('button', { type: 'button', class: 'primary big wide' }, '💾 Save to SD card');
+    const save = el('button', { type: 'button', class: 'primary big wide' }, `💾 Save to ${where}`);
     save.addEventListener('click', () => downloadResult());
     card.append(save);
     // After Save the reminder stays in the card: a toast is gone in 9 s, and none showed at all when
     // the browser downloads instead of opening a save window (Firefox, Brave, some Chrome setups).
     if (slice.saved?.how === 'picker') {
-      card.append(el('p', { class: 'advice ok eject' }, `✓ Saved ${slice.saved.name}. Now eject the SD card, then pull it out.`));
+      card.append(el('p', { class: 'advice ok eject' }, `✓ Saved ${slice.saved.name}. Now eject the ${where}, then pull it out.`));
     } else if (slice.saved?.how === 'download') {
-      card.append(el('p', { class: 'advice ok eject' }, `⬇ Downloaded ${slice.saved.name}. Copy it onto the SD card, then eject the card before you pull it out.`));
+      card.append(el('p', { class: 'advice ok eject' }, `⬇ Downloaded ${slice.saved.name}. Copy it onto the ${where}, then eject it before you pull it out.`));
     } else {
-      card.append(el('p', { class: 'note' }, 'Save it onto the SD card, then eject the card before you pull it out.'));
+      card.append(el('p', { class: 'note' }, `Save it onto the ${where}, then eject it before you pull it out.`));
     }
     // USB copy is written and tested for the Workhorse only.
     if (panel.config.usbCopy !== false && panel.printer.usbCopy && 'serial' in navigator) card.append(usbBox());
@@ -2135,7 +2139,7 @@ async function runSlice() {
         pauses: pausesDone(res.headers.get('x-pauses-done'), arm?.pauses ?? []),
       };
       try {
-        const parsed = parseGcode(await blob.text());
+        const parsed = fileExtFor(panel.value.printer) === 'makerbot' ? await makerbotPreview(blob, res) : parseGcode(await blob.text());
         if (parsed.layers.length) showGcode(parsed, { kind: 'slice', name });
       } catch (err) {
         console.error(err); // the file is still there to save; only the preview failed
@@ -2194,22 +2198,40 @@ async function watchLine(ticket) {
   }
 }
 
+// The Preview tab for a .makerbot file (the Replicator+): its tool path back into G-code lines.
+async function makerbotPreview(blob, res) {
+  const files = unzipSync(new Uint8Array(await blob.arrayBuffer()), { filter: (f) => f.name === 'print.jsontoolpath' || f.name === 'meta.json' });
+  const meta = JSON.parse(new TextDecoder().decode(files['meta.json']));
+  const p = printerById(panel.value.printer);
+  return parseGcode(jsonToolpathToGcode(files['print.jsontoolpath'], {
+    raftLayers: Number(res.headers.get('x-raft-layers')) || 0,
+    centreX: p.bed.x / 2,
+    centreY: p.bed.y / 2,
+    timeS: meta.duration_s,
+    filamentM: meta.extrusion_distance_mm / 1000,
+    layerHeight: qualityById(panel.value.quality, panel.value.printer).layerMm,
+  }));
+}
+
 // Save the G-code under the name in the File name box (it may have changed since slicing). Chrome
 // (Chromebooks too) shows a real save dialog, so the student picks the SD card and sees the name;
 // other browsers download it.
 async function downloadResult() {
   if (!slice.url || slice.stale) return;
   const name = fileName();
+  const where = storageFor(panel.value.printer);
   if (window.showSaveFilePicker && slice.blob) {
     try {
       const handle = await window.showSaveFilePicker({
         suggestedName: name,
-        types: [{ description: 'G-code for the printer', accept: { 'text/plain': ['.gcode'] } }],
+        types: [fileExtFor(panel.value.printer) === 'makerbot'
+          ? { description: 'MakerBot print file', accept: { 'application/octet-stream': ['.makerbot'] } }
+          : { description: 'G-code for the printer', accept: { 'text/plain': ['.gcode'] } }],
       });
       const out = await handle.createWritable();
       await out.write(slice.blob);
       await out.close();
-      toast(`Saved ${handle.name}. Eject the SD card before you pull it out.`, { kind: 'info', timeout: 9000 });
+      toast(`Saved ${handle.name}. Eject the ${where} before you pull it out.`, { kind: 'info', timeout: 9000 });
       slice.saved = { how: 'picker', name: handle.name };
       renderAction();
       return;
@@ -2223,7 +2245,7 @@ async function downloadResult() {
   a.click();
   a.remove();
   // No save window: the file lands in Downloads, so say where it must go next.
-  toast(`Downloaded ${name}. Copy it onto the SD card, then eject the card before you pull it out.`, { kind: 'info', timeout: 12000 });
+  toast(`Downloaded ${name}. Copy it onto the ${where}, then eject it before you pull it out.`, { kind: 'info', timeout: 12000 });
   slice.saved = { how: 'download', name };
   renderAction();
 }
@@ -2297,7 +2319,7 @@ function syncMaterialChip() {
     else {
       facts.innerHTML = '';
       for (const [k, v] of [['Printer', p.name], ['Tool head', p.toolHead], ['Filament', `${p.filamentMm} mm ${p.material}`],
-        ['Build size', `${p.bed.x} × ${p.bed.y} × ${p.bed.z} mm`], ['File goes by', `the printer's own card (the file name ends in -${p.fileSuffix})`]]) {
+        ['Build size', `${p.bed.x} × ${p.bed.y} × ${p.bed.z} mm`], ['File goes by', p.storage ? `a ${p.storage} (a .${p.fileExt} file, the name ends in -${p.fileSuffix})` : `the printer's own card (the file name ends in -${p.fileSuffix})`]]) {
         const tr = el('tr');
         tr.append(el('td', {}, k), el('td', {}, v));
         facts.append(tr);

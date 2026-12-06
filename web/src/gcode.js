@@ -154,6 +154,86 @@ export function parseGcode(text) {
   return { types, layers, ...info };
 }
 
+// A .makerbot file's tool path (print.jsontoolpath, one JSON command per line, written by UltiMaker's
+// pyDulcificum from Cura's G-code) back into the G-code parseGcode reads, for the Preview tab only.
+// Its tags name the line types (WALL_OUTER_0, FILL_0, ...), extrusion "a" is relative, 0,0 is the
+// middle of the bed, and it numbers the raft layers from 0 ("Layer Section 0"), so the caller says
+// how many raft layers came first (the slicer's x-raft-layers) and where the bed's middle is.
+const JTP_TYPES = [
+  ['WALL_OUTER', 'WALL-OUTER'], ['WALL_INNER', 'WALL-INNER'], ['TOP_SURFACE', 'SKIN'], ['SKIN', 'SKIN'], ['FILL', 'FILL'],
+  ['SUPPORT_INTERFACE', 'SUPPORT-INTERFACE'], ['SUPPORT', 'SUPPORT'], ['SKIRT', 'SKIRT'],
+];
+const jtpNumber = (line, key) => {
+  const i = line.indexOf(`"${key}":`);
+  return i < 0 ? null : parseFloat(line.slice(i + key.length + 3));
+};
+
+// The lines of a tool path, a few MB at a time when it is bytes: a big print's tool path is ~100 MB
+// of text, and one string of it would need twice that again (a Chromebook has little memory).
+function* toolpathLines(data) {
+  if (typeof data === 'string') {
+    let pos = 0;
+    while (pos < data.length) {
+      let end = data.indexOf('\n', pos);
+      if (end < 0) end = data.length;
+      yield data.slice(pos, end);
+      pos = end + 1;
+    }
+    return;
+  }
+  const decoder = new TextDecoder();
+  const CHUNK = 4 << 20;
+  let start = 0;
+  while (start < data.length) {
+    let end = Math.min(start + CHUNK, data.length);
+    if (end < data.length) {
+      const nl = data.lastIndexOf(10, end); // whole lines only
+      if (nl > start) end = nl + 1;
+    }
+    yield* toolpathLines(decoder.decode(data.subarray(start, end)));
+    start = end;
+  }
+}
+
+/**
+ * @param {string | Uint8Array} text print.jsontoolpath
+ * @param {{ raftLayers?: number, centreX?: number, centreY?: number, timeS?: number, filamentM?: number, layerHeight?: number }} opts
+ * @returns {string} G-code for parseGcode
+ */
+export function jsonToolpathToGcode(text, { raftLayers = 0, centreX = 0, centreY = 0, timeS, filamentM, layerHeight } = {}) {
+  const out = [';FLAVOR:Marlin'];
+  if (timeS) out.push(`;TIME:${Math.round(timeS)}`);
+  if (filamentM) out.push(`;Filament used: ${filamentM}m`);
+  if (layerHeight) out.push(`;Layer height: ${layerHeight}`);
+  out.push('M83');
+  let type = '';
+  for (const line of toolpathLines(text)) {
+    if (line.includes('"function":"comment"')) {
+      const m = /Layer Section (-?\d+)/.exec(line);
+      if (m) {
+        out.push(`;LAYER:${Number(m[1]) - raftLayers}`);
+        type = '';
+      }
+      continue;
+    }
+    if (!line.includes('"function":"move"')) continue;
+    const tags = /"tags":\[([^\]]*)\]/.exec(line)?.[1] ?? '';
+    const named = JTP_TYPES.find(([tag]) => tags.includes(`"${tag}_`));
+    const next = named ? named[1] : '';
+    if (next && next !== type) {
+      out.push(`;TYPE:${next}`);
+      type = next;
+    }
+    // Moves relative in x/y (retract, restart) only push or pull filament in place.
+    if (/"x":true/.test(line)) continue;
+    const params = line.slice(line.indexOf('"parameters":')); // "metadata" also has "x":false etc.
+    const x = jtpNumber(params, 'x'), y = jtpNumber(params, 'y'), z = jtpNumber(params, 'z'), a = jtpNumber(params, 'a');
+    const e = named && a > 0 ? ` E${a}` : '';
+    out.push(`G1 X${(x + centreX).toFixed(3)} Y${(y + centreY).toFixed(3)} Z${z}${e}`);
+  }
+  return out.join('\n');
+}
+
 /** 11371 → "3 h 9 min". */
 export function formatDuration(seconds) {
   if (!seconds && seconds !== 0) return '?';
