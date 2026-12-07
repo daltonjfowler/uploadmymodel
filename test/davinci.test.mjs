@@ -1,5 +1,5 @@
-// Evan's XYZ da Vinci 1.0A (2026-12-06, built blind): only when the teacher allows it, three modes on
-// Cura's Custom FFF printer, the 200 × 200 × 190 bed, files ending -dv, the .3w file (web/src/xyz3w.js)
+// Evan's XYZ da Vinci 2.0A Duo (2026-12-06, built blind): only when the teacher allows it, three modes on
+// Cura's Custom FFF printer, the 150 × 150 × 150 bed, files ending -dv, the .3w file (web/src/xyz3w.js)
 // read back the way miniMover reads one, and the USB sender (web/src/davinci-usb.js) against a pretend
 // printer. Run: npm test
 
@@ -56,7 +56,7 @@ test('the greyed rows show its heat and start', () => {
   assert.match(rows.Start, /homes itself/);
 });
 
-test('its bed: 200 × 200 × 190', () => {
+test('its bed: 150 × 150 × 150 (the 2.0A Duo, until measured)', () => {
   const plate = (x0, x1, y0, y1, z1) => {
     const buf = new ArrayBuffer(84 + 50);
     const v = new DataView(buf);
@@ -64,9 +64,9 @@ test('its bed: 200 × 200 × 190', () => {
     [[x0, y0, 0], [x1, y0, 0], [x1, y1, z1]].forEach((p, i) => p.forEach((n, a) => v.setFloat32(84 + 12 + i * 12 + a * 4, n, true)));
     return buf;
   };
-  assert.equal(checkPlateSTL(plate(15, 185, 15, 185, 185), DAVINCI).ok, true);
-  assert.equal(checkPlateSTL(plate(15, 195, 15, 100, 50), DAVINCI).ok, false); // into the edge margin
-  assert.equal(checkPlateSTL(plate(15, 100, 15, 100, 195), DAVINCI).ok, false); // too tall
+  assert.equal(checkPlateSTL(plate(15, 135, 15, 135, 145), DAVINCI).ok, true);
+  assert.equal(checkPlateSTL(plate(15, 145, 15, 100, 50), DAVINCI).ok, false); // into the edge margin
+  assert.equal(checkPlateSTL(plate(15, 100, 15, 100, 155), DAVINCI).ok, false); // too tall
 });
 
 test('the page\'s numbers match the slicer\'s (engine/reference) and its machine settings', () => {
@@ -81,7 +81,7 @@ test('the page\'s numbers match the slicer\'s (engine/reference) and its machine
     assert.equal(`${e.cool_fan_speed}%`, q.fan, `${q.id} fan`);
     assert.equal(Number(e.cool_fan_full_layer), q.fanFullLayer, `${q.id} fan full layer`);
     assert.equal(Number(g.material_bed_temperature), DAVINCI.bedC, `${q.id} bed`);
-    assert.deepEqual([g.machine_width, g.machine_depth, g.machine_height], ['200', '200', '190'], q.id);
+    assert.deepEqual([g.machine_width, g.machine_depth, g.machine_height], ['150', '150', '150'], q.id);
     assert.deepEqual([g.machine_center_is_zero, g.machine_heated_bed, g.machine_gcode_flavor], ['False', 'True', 'RepRap (Marlin/Sprinter)'], q.id);
     assert.deepEqual([g.material_diameter, e.material_diameter, e.machine_nozzle_size], ['1.75', '1.75', '0.4'], q.id);
     assert.deepEqual([g.acceleration_enabled, g.jerk_enabled], ['False', 'False'], `${q.id}: no M204 / M205 for XYZ's firmware`);
@@ -92,13 +92,13 @@ test('the page\'s numbers match the slicer\'s (engine/reference) and its machine
   const block = py.slice(py.indexOf('DV_PROFILES = {'), py.indexOf('\n}', py.indexOf('DV_PROFILES = {')));
   for (const q of qualitiesFor('davinci')) assert.match(block, new RegExp(`"${q.id}": \\("${q.curaName}"`));
   const server = readFileSync(new URL('../container/server.py', import.meta.url), 'utf8');
-  assert.match(server, /"davinci": \{"bed": \(200\.0, 200\.0, 190\.0\), "engine": ENGINE_512, "xyz": True\}/);
+  assert.match(server, /"davinci": \{"bed": \(150\.0, 150\.0, 150\.0\), "engine": ENGINE_512, "xyz": True\}/);
 });
 
 // ---- the .3w file ------------------------------------------------------------------------------
 
 const GCODE = [
-  '; filename = temp.3w', '; print_time = 3725', '; machine = daVinciF10', '; facets = 12', '; total_layers = 3',
+  '; filename = temp.3w', '; print_time = 3725', '; machine = daVinciF20', '; facets = 12', '; total_layers = 3',
   '; version = 18020109', '; total_filament = 512.50', ';FLAVOR:Marlin', ';Generated with Cura_SteamEngine 5.12.0',
   'G21 ;millimetres', 'G90 ;absolute moves',
   ...Array.from({ length: 4000 }, (_, i) => `G1 X${(i % 180) + 10}.${i % 10} Y${(i * 7) % 180 + 10}.5 E${(i * 0.031).toFixed(5)}`),
@@ -149,7 +149,7 @@ test('a .3w file reads back as the same G-code, header and all', async () => {
 });
 
 test('a header that is a multiple of 16 long still gets a whole padding block', async () => {
-  const head = '; machine = daVinciF10\n;1234567\n'; // 32 bytes
+  const head = '; machine = daVinciF20\n;1234567\n'; // 32 bytes
   assert.equal(head.length, 32);
   const { header, gcode } = read3w(await make3w(`${head}G1 X1\n`));
   assert.equal(header, head);
@@ -171,8 +171,8 @@ test('the pieces it is built from', () => {
 
 // ---- the USB sender, against a pretend da Vinci ------------------------------------------------
 
-/** A Web Serial port that answers like the v2 notes say a da Vinci 1.0A does. */
-function fakeDaVinci({ model = 'dvF100A000', offline = 'OFFLINE_OK', ending = '\n', skipFrameAnswers = false } = {}) {
+/** A Web Serial port that answers like the v2 notes say a da Vinci does (Evan's 2.0A Duo). */
+function fakeDaVinci({ model = 'dvF200A000', offline = 'OFFLINE_OK', ending = '\n', skipFrameAnswers = false } = {}) {
   const sent = [];
   let pending = [];
   let wake = null;
@@ -211,7 +211,7 @@ function fakeDaVinci({ model = 'dvF100A000', offline = 'OFFLINE_OK', ending = '\
           if (!text.endsWith(ending)) return;
           const cmd = text.trim().split('\n').pop().trim(); // a question with the wrong ending is lost
           text = '';
-          if (cmd === 'XYZ_@3D:0') reply('XYZ_@3D:start', `MDU:${model}`, 'FW_V:1.0.1', 'MCH_ID:3F10APEU4TH4AN0085', 'PROTOCOL:2');
+          if (cmd === 'XYZ_@3D:0') reply('XYZ_@3D:start', `MDU:${model}`, 'FW_V:1.0.1', 'MCH_ID:3F20APUS5TH66FT193', 'PROTOCOL:2');
           else if (cmd === 'XYZ_@3D:8') reply('WORK_PARSENT:0', 'WORK_TIME:0', 'EST_TIME:0', 'ET0:22', 'BT:21', 'MCH_STATE:26');
           else if (cmd === 'XYZ_@3D:6') reply('EE1:5a,50,570000,343144,240000,180500,210,90,5448,5553,30313132,52,0');
           else if (cmd === 'XYZ_@3D:4') reply(offline);
@@ -233,12 +233,12 @@ function fakeDaVinci({ model = 'dvF100A000', offline = 'OFFLINE_OK', ending = '\
   return port;
 }
 
-test('USB: finds the 1.0A, reads its cartridge, sends the .3w in checked frames', async () => {
+test('USB: finds the 2.0A Duo, reads its cartridge, sends the .3w in checked frames', async () => {
   const port = fakeDaVinci();
   const p = new DaVinciUsb(port);
   await p.open();
   assert.equal(port.opened.baudRate, 115200);
-  assert.deepEqual(await p.hello(), { model: 'dvF100A000', name: 'da Vinci 1.0A', firmware: '1.0.1', serial: '3F10APEU4TH4AN0085' });
+  assert.deepEqual(await p.hello(), { model: 'dvF200A000', name: 'da Vinci 2.0A Duo', firmware: '1.0.1', serial: '3F20APUS5TH66FT193' });
   assert.equal((await p.status()).MCH_STATE, '26');
   assert.deepEqual(await p.cartridge(), { material: 'PLA', totalM: 240, leftM: 180.5, nozzleC: 210, bedC: 90 });
   const file = await make3w(GCODE);
@@ -273,14 +273,14 @@ test('USB: a busy printer gets nothing; another printer is refused', async () =>
   await busy.close();
   const other = new DaVinciUsb(fakeDaVinci({ model: 'dvF110B000' }));
   await other.open();
-  await assert.rejects(other.hello(), /dvF110B000.*not a da Vinci 1\.0/);
+  await assert.rejects(other.hello(), /dvF110B000.*not a da Vinci 2\.0A Duo/);
   await other.close();
 });
 
 test('USB: a printer that wants "\\r\\n" is found on the second try', async () => {
   const p = new DaVinciUsb(fakeDaVinci({ ending: '\r\n' }));
   await p.open();
-  assert.equal((await p.hello()).model, 'dvF100A000');
+  assert.equal((await p.hello()).model, 'dvF200A000');
   assert.equal(p.ending, '\r\n');
   await p.close();
 });

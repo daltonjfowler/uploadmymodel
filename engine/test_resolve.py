@@ -41,7 +41,7 @@ for profile in resolve.REPPLUS_PROFILES:
 # 220 x 220 x 250 size, and our four profiles in profiles/neptune2/.
 for profile in resolve.N2_PROFILES:
     ok = check(profile, resolve.resolve_cura512("neptune2", profile), f"resolved_{profile}_512.json") and ok
-# XYZ da Vinci 1.0A (Evan's): Cura 5.12's Custom FFF printer with the da Vinci's machine settings,
+# XYZ da Vinci 2.0A Duo (Evan's): Cura 5.12's Custom FFF printer with the da Vinci's machine settings,
 # Cura's generic quality files, and our three profiles in profiles/davinci/.
 for profile in resolve.DV_PROFILES:
     ok = check(profile, resolve.resolve_cura512("davinci", profile), f"resolved_{profile}_512.json") and ok

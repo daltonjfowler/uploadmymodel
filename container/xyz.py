@@ -1,18 +1,20 @@
-"""G-code for the XYZprinting da Vinci 1.0A (Evan's, 2026-12-06; built blind, not yet printed).
+"""G-code for the XYZprinting da Vinci 2.0A Duo (Evan's, 2026-12-06; built blind as a 1.0A, label read
+2026-12-07; not yet printed).
 
 XYZ's firmware is not Marlin. Two things every working da Vinci file has, from miniMover
 (github.com/reality-boy/miniMover, MIT, xyzv3.cpp processGCode) and the people who printed Cura files
 on a da Vinci 1.0 (rickcarlino.com 2021, github.com/jasongao/DaVinci1.0 2014):
 
 - XYZ's own header lines, first in the file ("must come first or printer will fail", miniMover).
-  machine = daVinciF10 is the file model number of the 1.0, 1.0A and 1.0 AiO.
+  machine = daVinciF20 is the file model number of the 2.0 Duo and 2.0A Duo (miniMover's printer list,
+  fileNum; the 1.0 / 1.0A / 1.0 AiO are daVinciF10).
 - No G0: the firmware does not know it, and travel moves then go wrong (layers pile up). Every G0
   becomes G1; a G1 without E is a travel move to it.
 
 The page turns this G-code into a .3w file when it is sent over USB (web/src/xyz3w.js)."""
 import re
 
-MACHINE = "daVinciF10"
+MACHINE = "daVinciF20"
 # The lines XYZ's header carries; any already at the top of the file go (miniMover drops them too).
 HEADER_KEYS = (b"filename", b"print_time", b"machine", b"facets", b"total_layers", b"version", b"total_filament")
 G0 = re.compile(rb"^G0\b", re.M)

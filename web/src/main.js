@@ -2013,7 +2013,7 @@ function usbBox() {
   return box;
 }
 
-// ---- The XYZ da Vinci 1.0A (Evan's, built blind 2026-12-06) -----------------------------------------
+// ---- The XYZ da Vinci 2.0A Duo (Evan's, built blind 2026-12-06) -------------------------------------
 // Two ways onto it, both still to be tried on the real printer: the G-code on the SD card inside the
 // printer, printed from its Demo menu (how Dalton printed on it last year; Rick Carlino names the file
 // SAMPLE01.gcode), or sent over USB as a .3w file (davinci-usb.js), which starts the print at once.

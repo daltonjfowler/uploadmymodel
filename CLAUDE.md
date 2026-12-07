@@ -189,15 +189,19 @@ Container skeleton (`Desktop\uploadmylaser\uploadmylaser`).
   `jsonToolpathToGcode`, read in 4 MB pieces; the slicer's `x-raft-layers` header says how many raft
   layers come first). Bed 295 x 195 x 165, edge margin 10 (raft 6.5). References
   `engine/reference/resolved_rep_*_512.json`; tests test/replicator.test.mjs, container/test_server.py.
-- XYZ da Vinci 1.0A (Evan's, physics across the hall, 2026-12-06; shared/settings.js `DAVINCI`): built
+- XYZ da Vinci **2.0A Duo** (Evan's, physics across the hall, 2026-12-06; shared/settings.js `DAVINCI`). Built
+  as a 1.0A; 2026-12-07 Dalton read the label: "da Vinci 2.0A Duo", serial 3F20A, two nozzles, glass bed.
+  Only nozzle 1 is used (Cura never selects T1). File header `machine = daVinciF20` (xyz.py); USB accepts
+  dvF200A000 / dvF200B000 / daVinciF20 (and the 1.0 family). Plate 150 x 150 x 150 until measured: XYZ's
+  quick guide says 15 x 20 x 20 cm W x D x H, miniMover says 200 x 200 x 150. Built
   blind ("build it blind", tested Monday with Dalton). XYZprinting left desktop printing in 2023, XYZware
   is gone, and Cura has no da Vinci, so it slices on Cura 5.12's own **Custom FFF printer**
   (`custom.def.json`, `custom_extruder_1`, unchanged in res512) with the da Vinci's machine values in
-  definition_changes (`resolve.DAVINCI_MACHINE`: 200 x 200 x 190, heated bed, Marlin flavour, 1.75,
+  definition_changes (`resolve.DAVINCI_MACHINE`: 150 x 150 x 150, heated bed, Marlin flavour, 1.75,
   0,0 front left), on Cura's generic quality files (`res512/quality/fdmprinter/draft|fast`). Three
   profiles `profiles/davinci/umm_dv_{detail,standard,quick}` (0.15 / 0.2 / 0.3, first layer 0.3; PLA
   205/210, bed 60; outer walls 18/20/25 mm/s, travel 100; retraction 2 mm at 30; brim preset; no
-  accel/jerk commands). Start = Rick Carlino's da Vinci 1.0 Cura start (purge lines X3-5, Y80-180) plus
+  accel/jerk commands). Start = Rick Carlino's da Vinci 1.0 Cura start (purge lines X3-5, moved to Y40-140 for the 150 plate) plus
   heat lines, **no G28** (the printer homes itself). The firmware wants XYZ's header first and **no
   G0**: `container/xyz.py prepare()` (server.py PRINTERS `"xyz": True`). Files end in `-dv.gcode`.
   Two ways onto the printer, both UNTESTED: (1) the G-code on the SD card INSIDE the printer as
@@ -208,7 +212,8 @@ Container skeleton (`Desktop\uploadmylaser\uploadmylaser`).
   frames + byte-sum word). Sending STARTS A PRINT (davinciSendDialog asks first). Every reply goes into
   "Details for Dalton". Unknowns for test day: line endings (tries \n, \r\n, none), whether frames get
   M2_OK, whether the firmware obeys the file's temperatures or the cartridge chip's, X/Y direction
-  (print something lopsided), and the chip's filament count. Tests test/davinci.test.mjs,
+  (print something lopsided), the chip's filament count, the real plate size, and whether the cold
+  second nozzle drags on the print. Tests test/davinci.test.mjs,
   container/test_server.py DaVinciTest, test/browser/neptune.test.mjs; references `resolved_dv_*_512.json`.
 - Use this app's own KV namespace when one is added. Never reuse uploadmycode's or uploadmylaser's.
 

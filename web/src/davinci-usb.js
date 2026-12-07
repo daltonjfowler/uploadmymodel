@@ -1,4 +1,6 @@
-// Send a print to the XYZ da Vinci 1.0A over USB, the way XYZware did (Evan's printer, 2026-12-06).
+// Send a print to the XYZ da Vinci 2.0A Duo over USB, the way XYZware did (Evan's printer, 2026-12-06;
+// built as a 1.0A, label read 2026-12-07). miniMover puts the 2.0 Duos with the 1.0s: same "older"
+// protocol, same version-2 .3w file.
 // BUILT BLIND: never run against a real da Vinci yet. Everything the printer says goes into `log`
 // ("Details for Dalton" on the page) so the first try shows what to change.
 //
@@ -7,7 +9,7 @@
 // 2014 capture of XYZware on a da Vinci 1.0 (github.com/jasongao/DaVinci1.0 print-to-davinci.py):
 //
 //   115200 baud, 8N1
-//   XYZ_@3D:0  -> MDU:dvF100A000, FW_V:..., MCH_ID:...   (which printer; questions only)
+//   XYZ_@3D:0  -> MDU:dvF200A000, FW_V:..., MCH_ID:...   (which printer; questions only)
 //   XYZ_@3D:8  -> WORK_PARSENT, ET0, BT, MCH_STATE ...   (status)
 //   XYZ_@3D:6  -> EE1:...                                (the cartridge chip: material, metres left)
 //   XYZ_@3D:4  -> OFFLINE_OK (or OFFLINE_FAIL / _NO / _NG)   "take a print file"
@@ -22,8 +24,12 @@
 export const BAUD = 115200;
 export const FRAME = 10236;
 const ENDINGS = ['\n', '\r\n', ''];
-// The 1.0, 1.0A and 1.0 AiO (miniMover's printer list; "daVinciF10" is what older firmware says).
-export const MODELS = { dvF100A000: 'da Vinci 1.0A', dvF100B000: 'da Vinci 1.0', dvF10SA000: 'da Vinci 1.0 AiO', daVinciF10: 'da Vinci 1.0' };
+// The 2.0A Duo and 2.0 Duo (Evan's), and the 1.0 family on the same protocol (miniMover's printer list;
+// "daVinciF20" / "daVinciF10" is what older firmware says). The file inside says daVinciF20 (xyz.py).
+export const MODELS = {
+  dvF200A000: 'da Vinci 2.0A Duo', dvF200B000: 'da Vinci 2.0 Duo', daVinciF20: 'da Vinci 2.0 Duo',
+  dvF100A000: 'da Vinci 1.0A', dvF100B000: 'da Vinci 1.0', dvF10SA000: 'da Vinci 1.0 AiO', daVinciF10: 'da Vinci 1.0',
+};
 const MATERIALS = { 41: 'ABS', 50: 'PLA' }; // EE1 field 2: the letter's hex ("A", "P")
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -155,7 +161,7 @@ export class DaVinciUsb {
     }
   }
 
-  /** Which printer: tries each line ending until it answers. Throws if it is not a da Vinci 1.0 / 1.0A. */
+  /** Which printer: tries each line ending until it answers. Throws if it is not a da Vinci 2.0 / 1.0. */
   async hello() {
     this.lines.splice(0);
     for (const ending of ENDINGS) {
@@ -167,8 +173,8 @@ export class DaVinciUsb {
       const model = f.MDU ?? f.Welcome ?? '';
       if (!MODELS[model]) {
         throw new Error(model
-          ? `This printer says it is "${model}", not a da Vinci 1.0 / 1.0A. Nothing was sent.`
-          : 'The printer answered, but not as a da Vinci 1.0A does. Nothing was sent.');
+          ? `This printer says it is "${model}", not a da Vinci 2.0A Duo. Nothing was sent.`
+          : 'The printer answered, but not as a da Vinci does. Nothing was sent.');
       }
       return { model, name: MODELS[model], firmware: f.FW_V ?? f.APP_V ?? '?', serial: f.MCH_ID ?? '' };
     }

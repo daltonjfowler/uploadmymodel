@@ -1,7 +1,7 @@
-// .3w files for the XYZ da Vinci 1.0A (Evan's, 2026-12-06; built blind, not yet tried on the printer).
+// .3w files for the XYZ da Vinci 2.0A Duo (Evan's, 2026-12-06; built blind, not yet tried on the printer).
 // A .3w is the da Vinci's own print file: the G-code zipped and AES-encrypted with a key everyone
 // knows. The layout is miniMover's (github.com/reality-boy/miniMover, MIT, xyzv3.cpp encryptFile,
-// writeFile, for the 1.0A: file version 2, zipped body), checked against its decryptFile:
+// writeFile, for the 1.0 and 2.0 families: file version 2, zipped body), checked against its decryptFile:
 //
 //   0x0000  "3DPFNKG13WTW", 01 02 00 00
 //   0x0010  4684 (big-endian word), then zeros
@@ -76,7 +76,7 @@ export async function make3w(gcodeText) {
   const view = new DataView(out.buffer);
   out.set(ascii(MAGIC), 0);
   out[12] = 1; // "id", always 1
-  out[13] = 2; // file version 2 (the 1.0A is not a v5 printer)
+  out[13] = 2; // file version 2 (the 2.0A Duo is not a v5 printer)
   view.setUint32(16, ZIP_TAG - 20);
   out.set(ascii('TagEa128'), ZIP_TAG);
   view.setUint32(ZIP_TAG + 8, HEADER_AT - (ZIP_TAG + 12));

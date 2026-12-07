@@ -96,15 +96,15 @@ const bedX = (page) => page.evaluate(() => window.umm.viewer.printer.bed.x);
   check('no da Vinci box on the Neptune 2', await page.$$eval('#dvBox', (b) => b.length), 0);
   await ctx.close();
 }
-// Evan's XYZ da Vinci 1.0A (2026-12-06, built blind): 200 mm bed, three modes, -dv, the inside SD card
+// Evan's XYZ da Vinci 2.0A Duo (2026-12-06, built blind): 150 mm bed, three modes, -dv, the inside SD card
 // note, a .3w file to save and a USB send that asks first.
 {
   const { ctx, page, sent } = await open(['workhorse', 'davinci']);
   check('da Vinci to pick', await page.$$eval('.seg.printer button', (b) => b.map((x) => x.textContent)), ['Workhorse', 'da Vinci']);
   await page.click('.seg.printer button:has-text("da Vinci")');
   await page.waitForTimeout(200);
-  check('da Vinci bed 200 mm', await bedX(page), 200);
-  check('chip names the da Vinci', await page.$eval('#printerChip strong', (e) => e.textContent), 'XYZ da Vinci 1.0A');
+  check('da Vinci bed 150 mm', await bedX(page), 150);
+  check('chip names the da Vinci', await page.$eval('#printerChip strong', (e) => e.textContent), 'XYZ da Vinci 2.0A Duo');
   check('its three modes', await page.$$eval('.seg.quality button strong', (b) => b.map((x) => x.textContent)), ['Detail', 'Standard', 'Quick']);
   check('summary says da Vinci Standard', /^da Vinci · Standard 0\.20 mm/.test(await page.$eval('.settings-summary', (e) => e.textContent)), true);
   await page.click('#sample');

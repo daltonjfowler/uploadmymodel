@@ -255,7 +255,7 @@ class Neptune2SettingsTest(unittest.TestCase):
 
 
 class DaVinciTest(unittest.TestCase):
-    """Evan's XYZ da Vinci 1.0A: its own profiles, PLA 1.75, 200 x 200 x 190, and G-code the XYZ
+    """Evan's XYZ da Vinci 2.0A Duo: its own profiles, PLA 1.75, 150 x 150 x 150, and G-code the XYZ
     firmware takes (xyz.py): XYZ's header first, no G0."""
 
     def settings(self, **change):
@@ -269,7 +269,7 @@ class DaVinciTest(unittest.TestCase):
         for q in ("dv_detail", "dv_standard", "dv_quick"):
             quality, user = server.check_settings(self.settings(quality_type=q))
             self.assertEqual((quality, user["__printer"], user["__material"]), (q, "davinci", "generic_pla_175"))
-        self.assertEqual(server.printer_of(user)["bed"], (200.0, 200.0, 190.0))
+        self.assertEqual(server.printer_of(user)["bed"], (150.0, 150.0, 150.0))
         self.assertTrue(server.printer_of(user)["xyz"])
 
     def test_other_printers_profiles_are_refused(self):
@@ -278,8 +278,8 @@ class DaVinciTest(unittest.TestCase):
                 server.check_settings(self.settings(**bad))
 
     def test_past_its_reach_is_refused(self):
-        g = b"\n;LAYER:0\nG1 X205 Y10 Z0.3 E1\n;TIME_ELAPSED:1\n"
-        self.assertIn("X205", server.outside_build_volume(g, server.PRINTERS["davinci"]["bed"]))
+        g = b"\n;LAYER:0\nG1 X155 Y10 Z0.3 E1\n;TIME_ELAPSED:1\n"
+        self.assertIn("X155", server.outside_build_volume(g, server.PRINTERS["davinci"]["bed"]))
 
     def test_xyz_header_first_and_no_g0(self):
         import xyz
@@ -287,7 +287,7 @@ class DaVinciTest(unittest.TestCase):
              b"G21 ;millimetres\nG0 F6000 X10 Y10\nG1 X20 Y10 E1\nG0 X30\nG00 X1\n;G0 in a comment\nM84")
         out = xyz.prepare(g, 3723, 1234, 17, 1500.0).decode()
         lines = out.split("\n")
-        self.assertEqual(lines[:7], ["; filename = temp.3w", "; print_time = 3723", "; machine = daVinciF10",
+        self.assertEqual(lines[:7], ["; filename = temp.3w", "; print_time = 3723", "; machine = daVinciF20",
                                      "; facets = 1234", "; total_layers = 17", "; version = 18020109",
                                      "; total_filament = 1500.00"])
         self.assertNotIn(";machine = old", out)  # the old header's own copy goes

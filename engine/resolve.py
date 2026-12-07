@@ -373,7 +373,8 @@ N2_PROFILES = {
     "n2_standard": ("umm_n2_standard", "normal", {}),
     "n2_terrain": ("umm_n2_terrain", "normal", {}),
 }
-# XYZprinting da Vinci 1.0A (Evan's, physics, 2026-12-06; Dalton: "build it blind", tested on the real
+# XYZprinting da Vinci 2.0A Duo (Evan's, physics, 2026-12-06, built as a 1.0A until Dalton read the label
+# 2026-12-07; one nozzle used, Cura never selects T1; Dalton: "build it blind", tested on the real
 # printer later). XYZprinting left desktop printing in 2023 and Cura has no da Vinci, so it is set up
 # the way people ran it in Cura themselves: Cura 5.12's own "Custom FFF printer" (custom.def.json,
 # unchanged) plus what its Machine Settings box would save (DAVINCI_MACHINE below), on Cura's generic
@@ -386,7 +387,8 @@ DV_PROFILES = {
     "dv_quick": ("umm_dv_quick", "draft", {}),
 }
 # The start is the one Rick Carlino printed with on a da Vinci 1.0 (rickcarlino.com, 2021: Cura,
-# Marlin flavour, 0,0 at the front left) with the heat lines added: two purge lines at the left edge.
+# Marlin flavour, 0,0 at the front left) with the heat lines added: two purge lines at the left edge,
+# moved from Y80-180 to Y40-140 (same length, same E) to stay on the 2.0A Duo's 150 mm plate.
 # No G28: the printer homes and levels itself before it runs a file, and neither his file nor the
 # 2014 da Vinci samples home. The end turns the heaters off; the printer parks itself.
 DAVINCI_START = """G21 ;millimetres
@@ -401,12 +403,12 @@ G92 E0
 G1 F1800 E-1
 G92 E0
 G1 Z0.35 F5400
-G1 X3 Y180
+G1 X3 Y140
 G1 F1800 E1
-G1 X3 Y80 F270 E10.2491
-G1 X5 Y80 E10.43408
-G1 X5 Y180 E19.68317
-G1 X3.095 Y180 E19.85934
+G1 X3 Y40 F270 E10.2491
+G1 X5 Y40 E10.43408
+G1 X5 Y140 E19.68317
+G1 X3.095 Y140 E19.85934
 G1 F1800 E18.85934
 G92 E0"""
 DAVINCI_END = """G92 E0
@@ -416,7 +418,7 @@ M104 S0
 M140 S0
 M84"""
 DAVINCI_MACHINE = {
-    "machine_name": "XYZ da Vinci 1.0A", "machine_width": "200", "machine_depth": "200", "machine_height": "190",
+    "machine_name": "XYZ da Vinci 2.0A Duo", "machine_width": "150", "machine_depth": "150", "machine_height": "150",
     "machine_heated_bed": "True", "machine_center_is_zero": "False", "machine_gcode_flavor": "RepRap (Marlin/Sprinter)",
     "material_diameter": "1.75",  # the box's "Compatible material diameter"
     "machine_start_gcode": DAVINCI_START, "machine_end_gcode": DAVINCI_END,

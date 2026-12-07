@@ -70,9 +70,10 @@ PRINTERS = {
     "neptune2": {"bed": (220.0, 220.0, 250.0), "engine": ENGINE_512},
     "replicatorplus": {"bed": (295.0, 195.0, 165.0), "engine": ENGINE_512, "centre_zero": True, "makerbot": True,
                        "material": "ultimaker_pla_175"},
-    # XYZ da Vinci 1.0A (Evan's, 2026-12-06): Cura's Custom FFF printer with its machine settings
-    # (resolve.DAVINCI_MACHINE); its firmware wants XYZ's header and no G0 (xyz.py).
-    "davinci": {"bed": (200.0, 200.0, 190.0), "engine": ENGINE_512, "xyz": True},
+    # XYZ da Vinci 2.0A Duo (Evan's, 2026-12-06; label read 2026-12-07): Cura's Custom FFF printer with
+    # its machine settings (resolve.DAVINCI_MACHINE, 150 every way until measured); its firmware wants
+    # XYZ's header and no G0 (xyz.py).
+    "davinci": {"bed": (150.0, 150.0, 150.0), "engine": ENGINE_512, "xyz": True},
 }
 NEPTUNE_MATERIAL = "generic_pla_175"
 # The filaments (shared/settings.js MATERIALS, engine/resolve.py MATERIALS). Optional in the settings

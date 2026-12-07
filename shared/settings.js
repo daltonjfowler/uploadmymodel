@@ -152,7 +152,8 @@ export const REPLICATORPLUS = {
   teacherNote: 'Cura\'s own MakerBot settings, tree supports, raft',
 };
 
-// Evan's XYZprinting da Vinci 1.0A (physics, across the hall; Dalton 2026-12-06: "build it blind" and
+// Evan's XYZprinting da Vinci 2.0A Duo (physics, across the hall; built 2026-12-06 as a 1.0A, then Dalton
+// read its label 2026-12-07: "da Vinci 2.0A Duo", two nozzles, serial 3F20A...; "build it blind" and
 // dial it in on the real printer). XYZprinting left desktop printing in 2023 and Cura has no da Vinci,
 // so it slices on Cura 5.12's own Custom FFF printer with the da Vinci's machine settings
 // (engine/resolve.py DAVINCI_MACHINE), the way people ran it in Cura themselves. Its firmware wants
@@ -161,13 +162,15 @@ export const REPLICATORPLUS = {
 // year), or sent over USB as a .3w file (web/src/davinci-usb.js, the protocol XYZware used).
 export const DAVINCI = {
   id: 'davinci',
-  name: 'XYZ da Vinci 1.0A',
+  name: 'XYZ da Vinci 2.0A Duo',
   short: 'da Vinci',
   toolHead: '0.4 mm nozzle',
   material: 'Generic PLA',
   filamentMm: 1.75,
-  // miniMover's printer list (XYZPrinterList: 200 x 200 x 200); 190 tall to stay clear of the top.
-  bed: { x: 200, y: 200, z: 190 },
+  // XYZ's 2.0A quick guide gives 15 x 20 x 20 cm (W x D x H); miniMover's printer list gives 200 x 200 x
+  // 150. They disagree on which side is 150, so 150 every way until it is measured on the printer. Cura
+  // centres the model, so a 150 mm cube fits either way round. One nozzle only: Cura never selects T1.
+  bed: { x: 150, y: 150, z: 150 },
   edgeMarginMm: 10, // the brim reaches 8 mm past the model
   supportAngleDeg: 60,
   wallMm: 0.4, // line_width = nozzle
@@ -392,7 +395,7 @@ export const QUALITIES = [
     blurb: 'Thick 0.28 mm layers for big, simple parts. Faster, with rougher sides.',
     presets: { walls: 2, infillDensity: 15, infillPattern: 'grid', support: 'buildplate', supportAngle: 60, adhesion: 'raft' },
   },
-  // XYZ da Vinci 1.0A (Evan's, 2026-12-06, built blind): three profiles on Cura's generic quality files
+  // XYZ da Vinci 2.0A Duo (Evan's, 2026-12-06, built blind): three profiles on Cura's generic quality files
   // (profiles/davinci/umm_dv_*, engine/resolve.py DV_PROFILES). PLA, gentle speeds for an old box
   // printer, a 2 mm retraction, a thick 0.3 mm first layer for a bed levelled by hand, and a brim.
   // Numbers from resolve_cura512('davinci', <id>).
