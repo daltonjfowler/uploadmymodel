@@ -37,14 +37,16 @@ a { color: inherit; }
 
 /* ---- Buttons ---- */
 button {
-  cursor: pointer; border: 1px solid var(--line); background: var(--card); border-radius: 7px;
+  cursor: pointer; border: 1px solid var(--line); background: var(--card); border-radius: 8px;
   padding: 6px 10px; line-height: 1.2;
 }
 button:hover:not(:disabled) { border-color: var(--accent-line); background: var(--accent-soft); }
 button:disabled { cursor: not-allowed; opacity: .5; }
 button.primary { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); font-weight: 650; }
 button.primary:hover:not(:disabled) { filter: brightness(1.08); background: var(--accent); border-color: var(--accent); }
-button.big { padding: 11px 16px; font-size: 1.05rem; border-radius: 9px; }
+/* The uploadmy family look (Dalton 2026-12-06, same on uploadmylaser and uploadmycode): buttons 8 px
+   round, the big main button 40 px tall, cards 10 px, edged buttons top right. Only the colour differs. */
+button.big { min-height: 40px; padding: 9px 16px; font-size: 1rem; border-radius: 8px; }
 button.wide { width: 100%; }
 button.ghost { background: transparent; }
 button.linkbtn { border: 0; background: none; color: var(--muted); padding: 4px 2px; }
@@ -73,9 +75,11 @@ button.linkbtn:hover:not(:disabled) { color: var(--accent); background: none; }
 .chip-text { display: grid; text-align: left; line-height: 1.15; }
 .chip-text small { color: var(--muted); font-size: .75rem; }
 .grow { flex: 1; }
-.toplink, .themebtn { background: transparent; border-color: transparent; color: var(--muted); }
-.toplink:hover, .themebtn:hover { color: var(--ink); }
-.tl-short { display: none; }
+.toplink, .themebtn {
+  display: inline-flex; align-items: center; gap: 4px; padding: 6px 12px; border: 1px solid var(--line); border-radius: 8px;
+  background: var(--card2); color: var(--ink); font-size: .9rem; line-height: 1.2; text-decoration: none; white-space: nowrap;
+}
+.toplink:hover, .themebtn:hover { border-color: var(--accent); background: var(--card2); }
 
 /* ---- Stage: the 3D view with floating cards ---- */
 .stage-area { position: relative; min-height: 0; overflow: hidden; }
@@ -527,12 +531,10 @@ ul.plain { margin: 0; padding-left: 20px; color: var(--muted); }
 /* ---- Small screens: stack the cards instead of floating them ---- */
 @media (max-width: 900px) {
   /* Dalton 2026-12-06: Help and About stay on narrow screens (they used to vanish); the bar wraps instead
-     of running off the edge. "How to print" says "Help" to save room. */
-  .chip-text small { display: none; }
+     of running off the edge. */
   .titlebar { flex-wrap: wrap; row-gap: 6px; }
-  .toplink { padding-inline: 6px; }
-  .tl-long { display: none; }
-  .tl-short { display: inline; }
+  .chip { order: 10; } /* the printer takes the second row, so the buttons stay together on the first */
+  .toplink, .themebtn { padding: 5px 8px; font-size: .85rem; }
   .settings { width: min(352px, calc(100% - 24px)); }
   .action { width: min(352px, calc(100% - 24px)); }
   .objects { display: none; }
@@ -559,7 +561,8 @@ ul.plain { margin: 0; padding-left: 20px; color: var(--muted); }
   body { display: block; min-height: 100vh; min-height: 100dvh; overflow: auto; }
   .titlebar { flex-wrap: wrap; gap: 8px; }
   /* The printer the student is slicing for, on its own row under the bar (it used to be hidden). */
-  .chip { order: 10; flex: 1 1 100%; border-radius: 10px; padding: 6px 10px; }
+  .chip { order: 10; flex: 1 1 200px; border-radius: 10px; padding: 6px 10px; }
+  .titlebar .teacher-link { order: 11; align-self: stretch; } /* beside the printer, not on a row alone */
   /* Dark | Light goes up beside the name, so Steps, Help, About and Teacher share one row. */
   .themebtn { order: -1; margin-left: auto; }
   .brand { order: -2; }
