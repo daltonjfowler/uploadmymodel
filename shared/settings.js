@@ -299,10 +299,12 @@ export const QUALITIES = [
     id: 'neptune_minis', printer: 'neptune3pro', curaName: 'fowler_minis_v1', label: 'Minis',
     layerMm: 0.08, firstLayerMm: 0.2, nozzleC: 210, firstLayerNozzleC: 210, fan: '100%', fanFullLayer: 3,
     blurb: 'Your fowler_minis_v1 profile. Very thin layers, slow, for miniatures. Takes a long time.',
-    // No presets on purpose (Dalton 2026-12-05: "whatever mini setting we had was amazing, leave it as is"):
-    // Minis prints with the class choices it had since 2026-11-28 (2 walls, 20% grid, supports from the
-    // plate at 60°, skirt), not the profile's own gyroid / 3 walls / everywhere 45°. The slicer adds 2
-    // support walls and Z hop to it (engine/resolve.py NEPTUNE_PROFILES, Dalton 2026-12-05).
+    // Dalton 2026-12-05: "whatever mini setting we had was amazing, leave it as is": Minis prints with the
+    // class choices it had since 2026-11-28 (2 walls, 20% grid, supports from the plate at 60°), not the
+    // profile's own gyroid / 3 walls / everywhere 45°. The slicer adds 2 support walls and Z hop to it
+    // (engine/resolve.py NEPTUNE_PROFILES, Dalton 2026-12-05). The one exception, Dalton 2026-12-06 after
+    // prints peeled and warped on the 3 Pro: Brim, not the class's Skirt. Students can still pick Skirt.
+    presets: { adhesion: 'brim' },
   },
   // Elegoo Neptune 4 Plus: four profiles written for Warhammer 40k, thinnest layers first (Dalton
   // 2026-12-05: four, like the 3 Pro's range) (profiles/neptune4plus/umm_n4plus_*, engine/resolve.py

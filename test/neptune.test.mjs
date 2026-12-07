@@ -182,7 +182,7 @@ test('Neptune 4 Plus: each mode brings its own supports, walls and infill', () =
   assert.deepEqual(presetsFor('neptune_everyday', 'neptune3pro'), { ...own, walls: 2, infillDensity: 20, adhesion: 'skirt' });
   assert.deepEqual(presetsFor('neptune_everyday_020', 'neptune3pro'), { ...own, walls: 2, infillDensity: 20, adhesion: 'skirt' });
   assert.deepEqual(presetsFor('neptune_parts', 'neptune3pro'), { ...own, walls: 3, infillDensity: 20, adhesion: 'brim' });
-  assert.deepEqual(presetsFor('neptune_minis', 'neptune3pro'), {}, 'Minis: the class choices it always printed with (Dalton)');
+  assert.deepEqual(presetsFor('neptune_minis', 'neptune3pro'), { adhesion: 'brim' }, 'Minis: the class choices it always printed with, but Brim (Dalton 2026-12-06)');
   for (const q of ['neptune_everyday', 'neptune_everyday_020', 'neptune_parts', 'neptune_minis']) {
     const r = validateSettings({ printer: 'neptune3pro', quality: q, ...presetsFor(q, 'neptune3pro') });
     assert.equal(r.ok, true, `${q}: ${r.errors}`);
