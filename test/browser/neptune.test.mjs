@@ -127,6 +127,49 @@ const bedX = (page) => page.evaluate(() => window.umm.viewer.printer.bed.x);
   await page.click('#davinciSendDialog button[value="cancel"]');
   await page.waitForTimeout(200);
   check('Cancel sends nothing', [await page.$$eval('#dvStatus', (b) => b.length), await page.$eval('#davinciSendDialog', (d) => d.open)], [0, false]);
+  // Watch (2026-12-07, prints sat at 100%): questions only, a live status line, the log, Stop watching.
+  await page.evaluate(() => {
+    window.__dvSaid = [];
+    const port = {
+      async open() {}, async close() {},
+      writable: { getWriter: () => ({
+        async write(bytes) {
+          const cmd = new TextDecoder().decode(bytes).trim();
+          window.__dvSaid.push(cmd);
+          const n = window.__dvSaid.filter((c) => c === 'XYZ_@3D:8').length;
+          const lines = {
+            'XYZ_@3D:0': ['XYZ_@3D:start', 'MDU:dvF200A000', 'FW_V:2.1.2', 'MCH_ID:3F20APUS5TH66FT193', 'PROTOCOL:2'],
+            'XYZ_@3D:8': [`WORK_PARSENT:${n}`, 'WORK_TIME:0', 'EST_TIME:0', 'ET0:200', 'ET1:199', 'BT:80', 'MCH_STATE:2,537414808', 'PRN_STATE:1'],
+            'XYZ_@3D:6': ['EE1:5a,41,370000,363646,120000,50954,210,90,5448,4742,30313135,52,0'],
+            'XYZ_@3D:7': ['EE2:5a,50,370000,363646,120000,60000,200,60,5448,4742,30313135,52,0'],
+          }[cmd];
+          if (lines) port.queue.push(new TextEncoder().encode(lines.map((l) => `${l}\r\n`).join('')));
+          port.wake?.();
+        },
+        releaseLock() {},
+      }) },
+      queue: [],
+      readable: { getReader: () => ({
+        async read() {
+          while (!port.queue.length) await new Promise((r) => { port.wake = r; });
+          const value = port.queue.shift();
+          return value ? { value, done: false } : { done: true };
+        },
+        async cancel() { port.queue.push(null); port.wake?.(); },
+        releaseLock() {},
+      }) },
+    };
+    Object.defineProperty(navigator, 'serial', { configurable: true, value: { requestPort: async () => port } });
+  });
+  await page.click('#dvBox button:has-text("Watch the da Vinci")');
+  await page.waitForFunction(() => /PRN 1/.test(document.querySelector('#dvWatch')?.textContent ?? ''), null, { timeout: 15000 });
+  check('watch: a live status line', /\d+% · time 0 \/ left 0 · nozzles 200 \/ 199 °C · bed 80 °C · heating \(PRN 1\) · MCH 2,537414808/.test(await page.$eval('#dvWatch', (e) => e.textContent)), true);
+  const log = await page.$eval('#dvLog', (e) => e.textContent);
+  check('watch: both cartridges in the log', [/cartridge 1: ABS, 50\.954 of 120 m left/.test(log), /cartridge 2: PLA, 60 of 120 m left/.test(log)], [true, true]);
+  check('watch: only questions were sent (no M1, no file)', await page.evaluate(() => window.__dvSaid.every((c) => /^XYZ_@3D:[0678]$/.test(c))), true);
+  await page.click('#dvBox button:has-text("Stop watching")');
+  await page.waitForFunction(() => /Stopped watching/.test(document.querySelector('#dvBox .advice')?.textContent ?? ''), null, { timeout: 8000 }).catch(() => {});
+  check('watch: stopped, log kept', [/Stopped watching/.test(await page.$eval('#dvBox .advice', (e) => e.textContent)), await page.$$eval('#dvBox details', (d) => d.length)], [true, 1]);
   await ctx.close();
 }
 // The Elegoo Neptune 4 Plus (a friend's printer, 2026-12-04), next to the other two.

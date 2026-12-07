@@ -15,7 +15,7 @@ import {
 } from '../shared/settings.js';
 import { checkPlateSTL } from '../src/worker.js';
 import { BODY_AT, HEADER_AT, crc32, crlf, headerLength, make3w } from '../web/src/xyz3w.js';
-import { DaVinciUsb, FRAME, cartridge, frameChecksum, hms } from '../web/src/davinci-usb.js';
+import { DaVinciUsb, FRAME, cartridge, describeStatus, frameChecksum, hms } from '../web/src/davinci-usb.js';
 
 const dv = (quality = 'dv_standard') => ({ ...CLASS_DEFAULTS, printer: 'davinci', quality, ...presetsFor(quality, 'davinci') });
 
@@ -217,6 +217,7 @@ function fakeDaVinci({ model = 'dvF200A000', offline = 'OFFLINE_OK', ending = '\
           if (cmd === 'XYZ_@3D:0') reply('XYZ_@3D:start', `MDU:${model}`, 'FW_V:1.0.1', 'MCH_ID:3F20APUS5TH66FT193', 'PROTOCOL:2');
           else if (cmd === 'XYZ_@3D:8') reply('WORK_PARSENT:0', 'WORK_TIME:0', 'EST_TIME:0', 'ET0:22', 'BT:21', 'MCH_STATE:26');
           else if (cmd === 'XYZ_@3D:6') reply('EE1:5a,50,570000,343144,240000,180500,210,90,5448,5553,30313132,52,0');
+          else if (cmd === 'XYZ_@3D:7') reply('W2:--------------');
           else if (cmd === 'XYZ_@3D:4') reply(offline);
         },
         releaseLock() {},
@@ -285,5 +286,30 @@ test('USB: a printer that wants "\\r\\n" is found on the second try', async () =
   await p.open();
   assert.equal((await p.hello()).model, 'dvF200A000');
   assert.equal(p.ending, '\r\n');
+  await p.close();
+});
+
+test('USB watch: status in words, the second cartridge, one log line per answer', async () => {
+  assert.equal(describeStatus({ WORK_PARSENT: '42', WORK_TIME: '5', EST_TIME: '60', ET0: '210', ET1: '208', BT: '88', MCH_STATE: '2,537414808', PRN_STATE: '11' }),
+    '42% · time 5 / left 60 · nozzles 210 / 208 °C · bed 88 °C · printing (PRN 11) · MCH 2,537414808');
+  assert.equal(describeStatus({}), 'no status answer');
+  assert.equal(describeStatus({ PRN_STATE: '9511' }), 'state (PRN 9511)');
+  assert.deepEqual(cartridge('EE2:5a,41,370000,363646,120000,50954,230,100,5448,4742,30313135,52,0'),
+    { material: 'ABS', totalM: 120, leftM: 50.954, nozzleC: 230, bedC: 100 });
+  const p = new DaVinciUsb(fakeDaVinci());
+  await p.open();
+  await p.hello();
+  assert.equal(await p.cartridge2(), null, 'W2:---- is no second cartridge');
+  const stop = new AbortController();
+  const seen = [];
+  const before = p.log.length;
+  await p.watch({ everyMs: 10, signal: stop.signal, onStatus(st, line) { seen.push(line); if (seen.length === 3) stop.abort(); } });
+  assert.equal(seen.length, 3);
+  assert.equal(seen[0], '0% · time 0 / left 0 · nozzles 22 / - °C · bed 21 °C · MCH 26');
+  const log = p.log.slice(before).map((l) => l.replace(/^[\d.]+s /, ''));
+  assert.equal(log.filter((l) => l.startsWith('watch: ')).length, 3);
+  assert.equal(log.filter((l) => l.startsWith('  answer: ')).length, 1, 'the whole answer only when it changes');
+  assert.equal(log.filter((l) => l.startsWith('< ')).length, 0, 'no raw reply lines while watching');
+  assert.equal(p.muted, false);
   await p.close();
 });

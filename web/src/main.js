@@ -18,7 +18,7 @@ import { meshHealth } from './mesh-health.js';
 import { closeHolesIfBetter } from './mesh-repair.js';
 import { PLANE_DIRS, planeAlong } from './plane-cut.js';
 import { PrinterUsb, cardLines, sdName } from './printer-usb.js';
-import { DaVinciUsb } from './davinci-usb.js';
+import { DaVinciUsb, describeStatus } from './davinci-usb.js';
 import { make3w } from './xyz3w.js';
 import { clearPlate, loadPlate, savePlate } from './plate-store.js';
 import { SettingsPanel } from './settings-panel.js';
@@ -2084,12 +2084,13 @@ function usbBox() {
 
 // ---- The XYZ da Vinci 2.0A Duo (Evan's, built blind 2026-12-06) -------------------------------------
 // Two ways onto it, both still to be tried on the real printer: the G-code on the SD card inside the
-// printer, printed from its Demo menu (how Dalton printed on it last year; Rick Carlino names the file
-// SAMPLE01.gcode), or sent over USB as a .3w file (davinci-usb.js), which starts the print at once.
+// printer (a microSD on the main board behind the BACK panel, 2.0A Duo owners say; Rick Carlino's 1.0
+// prints SAMPLE01.gcode from the Demo menu), or sent over USB as a .3w file (davinci-usb.js), which starts
+// the print at once. "Watch" asks the printer its status every 3 s (2026-12-07: prints sat at 100%).
 
 function davinciBox() {
   const box = el('div', { class: 'usb-copy', id: 'dvBox' });
-  box.append(el('p', { class: 'note' }, 'da Vinci (being tested): its SD card is inside the printer, behind the side panel. '
+  box.append(el('p', { class: 'note' }, 'da Vinci (being tested): its SD card is inside the printer, on the board behind the back panel. '
     + 'Save the file on that card as SAMPLE01.gcode, then print it from the printer\'s Demo menu. Or send it over USB below.'));
   if (dv.state === 'working') {
     box.append(el('p', { class: 'note', id: 'dvStatus' }, dv.status ?? 'Connecting…'));
@@ -2097,6 +2098,19 @@ function davinciBox() {
     const cancel = el('button', { type: 'button', class: 'wide' }, 'Stop sending');
     cancel.addEventListener('click', () => dvAbort?.abort());
     box.append(cancel);
+    return box;
+  }
+  if (dv.state === 'watching') {
+    // Asking the printer what it is doing every 3 s (questions only), for Dalton's debugging.
+    if (dv.message) box.append(el('p', { class: 'advice' }, dv.message));
+    box.append(el('p', { class: 'note' }, 'Watching the da Vinci (it is only asked questions, never told to do anything):'));
+    box.append(el('p', { class: 'note', id: 'dvWatch' }, dv.watch ?? 'Asking…'));
+    const log = el('pre', { class: 'note', id: 'dvLog' }, dv.details ?? '');
+    log.style.cssText = 'max-height:14em;overflow:auto;white-space:pre-wrap;font-size:11px';
+    box.append(log);
+    const stop = el('button', { type: 'button', class: 'wide' }, 'Stop watching');
+    stop.addEventListener('click', () => dvAbort?.abort());
+    box.append(stop);
     return box;
   }
   if (dv.state === 'done') box.append(el('p', { class: 'advice' }, dv.message));
@@ -2115,6 +2129,9 @@ function davinciBox() {
     const go = el('button', { type: 'button', class: 'wide' }, '🔌 Send to the da Vinci and print (USB, test)');
     go.addEventListener('click', () => sendToDavinci());
     box.append(go);
+    const look = el('button', { type: 'button', class: 'wide' }, '👀 Watch the da Vinci (USB, does not print)');
+    look.addEventListener('click', () => watchOnlyDavinci());
+    box.append(look);
   }
   const save3w = el('button', { type: 'button', class: 'wide' }, '💾 Save as a .3w file (XYZware)');
   save3w.addEventListener('click', () => saveThreeW());
@@ -2127,6 +2144,82 @@ function paintDv() {
   if (status) status.textContent = dv.status;
   const bar = $('#dvBar');
   if (bar) bar.value = dv.progress ?? 0;
+  const watch = $('#dvWatch');
+  if (watch) watch.textContent = dv.watch ?? '';
+  const log = $('#dvLog');
+  if (log && log.textContent !== dv.details) {
+    const atEnd = log.scrollTop + log.clientHeight >= log.scrollHeight - 8;
+    log.textContent = dv.details ?? '';
+    if (atEnd) log.scrollTop = log.scrollHeight;
+  }
+}
+
+/** The questions asked before a send or a watch: which cartridges are in, and the status. */
+async function dvCheck(printer) {
+  const st = await printer.status();
+  for (const [n, read] of [[1, () => printer.cartridge()], [2, () => printer.cartridge2()]]) {
+    const cart = await read().catch(() => null);
+    printer.note(cart
+      ? `cartridge ${n}: ${cart.material}, ${cart.leftM ?? '?'} of ${cart.totalM ?? '?'} m left, chip says ${cart.nozzleC} / ${cart.bedC} °C`
+      : `cartridge ${n}: no chip answer`);
+    if (n === 1) printer.cart1 = cart;
+  }
+  printer.note(`status: ${describeStatus(st)}`);
+  return printer.cart1;
+}
+
+/**
+ * Keep asking the printer what it is doing (every 3 s, up to 30 min) until Stop watching. `message`
+ * stays on the card (e.g. "Sent"). Ends in dv state done (or error) with the whole log as details.
+ */
+async function watchDavinci(printer, message) {
+  dvAbort = new AbortController();
+  const t0 = Date.now();
+  dv = { state: 'watching', message, watch: 'Asking…', details: printer.log.join('\n') };
+  renderAction();
+  try {
+    await printer.watch({
+      signal: dvAbort.signal,
+      onStatus(st, line) {
+        if (dv.state !== 'watching') return;
+        const s = Math.round((Date.now() - t0) / 1000);
+        dv.watch = `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}  ${line}`;
+        dv.details = printer.log.join('\n');
+        paintDv();
+      },
+    });
+    if (dv.state !== 'watching') return; // the model changed meanwhile (invalidateSlice)
+    dv = { state: 'done', message: `${message ? `${message} ` : ''}Stopped watching.`, details: printer.log.join('\n') };
+  } catch (err) {
+    if (dv.state !== 'watching') return;
+    dv = { state: 'error', message: err.message, details: printer.log.join('\n') };
+  }
+}
+
+async function watchOnlyDavinci() {
+  if (dv.state === 'working' || dv.state === 'watching') return;
+  let port;
+  try {
+    port = await navigator.serial.requestPort({});
+  } catch {
+    return; // no printer picked
+  }
+  const printer = new DaVinciUsb(port);
+  dv = { state: 'working', status: 'Connecting to the da Vinci…', progress: 0 };
+  renderAction();
+  try {
+    await printer.open();
+    const who = await printer.hello();
+    printer.note(`found ${who.name}, firmware ${who.firmware}, serial ${who.serial}`);
+    await dvCheck(printer);
+    await watchDavinci(printer, `Connected to ${who.name}. Nothing is sent: it is only asked how it is doing.`);
+  } catch (err) {
+    dv = { state: 'error', message: err.message, details: printer.log.join('\n') };
+  } finally {
+    dvAbort = null;
+    await printer.close();
+  }
+  renderAction();
 }
 
 async function threeWOf(blob) {
@@ -2150,7 +2243,7 @@ async function saveThreeW() {
 }
 
 async function sendToDavinci() {
-  if (!slice.blob || slice.stale || dv.state === 'working') return;
+  if (!slice.blob || slice.stale || dv.state === 'working' || dv.state === 'watching') return;
   const blob = slice.blob;
   let packed;
   try {
@@ -2178,10 +2271,7 @@ async function sendToDavinci() {
     const who = await printer.hello();
     dv.status = `Found ${who.name} (firmware ${who.firmware}). Checking it…`;
     paintDv();
-    const st = await printer.status();
-    const cart = await printer.cartridge().catch(() => null);
-    if (cart) printer.note(`cartridge: ${cart.material}, ${cart.leftM ?? '?'} of ${cart.totalM ?? '?'} m left, chip says ${cart.nozzleC} / ${cart.bedC} °C`);
-    if (st.MCH_STATE) printer.note(`status: MCH_STATE ${st.MCH_STATE}, PRN_STATE ${st.PRN_STATE ?? '-'}, nozzle ${st.ET0 ?? '-'}, bed ${st.BT ?? '-'}`);
+    const cart = await dvCheck(printer);
     const t0 = Date.now();
     const { unanswered, frames } = await printer.send(packed.file, {
       printTimeS: packed.printTimeS,
@@ -2193,12 +2283,10 @@ async function sendToDavinci() {
       },
     });
     const s = Math.round((Date.now() - t0) / 1000);
-    dv = {
-      state: 'done',
-      message: `✓ Sent to the da Vinci in ${s} s.${cart?.leftM != null ? ` Cartridge: ${fmt(cart.leftM)} m left.` : ''} It should heat up and start printing. Stay with it for the first layer.`
-        + (unanswered ? ` (The printer did not answer ${unanswered} of ${frames} parts: if it does not start, send Dalton the details.)` : ''),
-      details: printer.log.join('\n'),
-    };
+    const message = `✓ Sent to the da Vinci in ${s} s.${cart?.leftM != null ? ` Cartridge: ${fmt(cart.leftM)} m left.` : ''} It should heat up and start printing. Stay with it for the first layer.`
+      + (unanswered ? ` (The printer did not answer ${unanswered} of ${frames} parts: if it does not start, send Dalton the details.)` : '');
+    // Then keep watching it on the same connection, so the log shows what the printer does with the file.
+    await watchDavinci(printer, message);
   } catch (err) {
     dv = err.name === 'AbortError'
       ? { state: 'error', message: 'Stopped. Check the da Vinci\'s screen: if it says it is printing, cancel it there.', details: printer.log.join('\n') }
@@ -2337,6 +2425,7 @@ function invalidateSlice() {
     if (slice.state === 'done') slice.stale = true;
     return;
   }
+  if (dv.state === 'watching') dvAbort?.abort(); // a new model: stop asking the printer questions
   usb = { state: 'idle' };
   dv = { state: 'idle' };
   if (slice.state === 'slicing') sliceAbort?.abort();
