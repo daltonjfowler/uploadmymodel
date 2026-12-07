@@ -211,8 +211,12 @@ Container skeleton (`Desktop\uploadmylaser\uploadmylaser`).
   .3w (zip + AES-128-CBC "@xyzprinting.com", miniMover layout) and web/src/davinci-usb.js sends it with
   XYZware's v2 USB protocol (115200; XYZ_@3D:0 / 8 / 6 questions, XYZ_@3D:4, M1:MyTest line, 10236-byte
   frames + byte-sum word). Sending STARTS A PRINT (davinciSendDialog asks first). Every reply goes into
-  "Details for Dalton". Unknowns for test day: line endings (tries \n, \r\n, none), whether frames get
-  M2_OK, whether the firmware obeys the file's temperatures or the cartridge chip's, X/Y direction
+  "Details for Dalton". 2026-12-07 first real sends: `XYZ_@3D:0\n` answered at once (MDU:dvF200A000,
+  FW_V:2.1.2, PROTOCOL:2), status ET0/ET1/BT, cartridge EE1 ABS 210/90; no M1_OK (a second OFFLINE_OK
+  instead); every frame answers `CheckSumOK:PN:0`; 1262352 bytes in ~12 s. The printer heated (both
+  nozzles, from the chip) and showed BUILDING 100% after 5 min with nothing printed, so the .3w now
+  carries CR LF line endings (xyz3w.js `crlf`, as XYZware/the 2014 sender did); untested. Unknowns
+  still: whether the firmware obeys the file's temperatures or the cartridge chip's, X/Y direction
   (print something lopsided), the chip's filament count, the real plate size, and whether the cold
   second nozzle drags on the print. Tests test/davinci.test.mjs,
   container/test_server.py DaVinciTest, test/browser/neptune.test.mjs; references `resolved_dv_*_512.json`.

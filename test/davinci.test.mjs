@@ -14,7 +14,7 @@ import {
   qualitiesFor, storageFor, summarize, toCuraOverrides, validateClassConfig, validateSettings,
 } from '../shared/settings.js';
 import { checkPlateSTL } from '../src/worker.js';
-import { BODY_AT, HEADER_AT, crc32, headerLength, make3w } from '../web/src/xyz3w.js';
+import { BODY_AT, HEADER_AT, crc32, crlf, headerLength, make3w } from '../web/src/xyz3w.js';
 import { DaVinciUsb, FRAME, cartridge, frameChecksum, hms } from '../web/src/davinci-usb.js';
 
 const dv = (quality = 'dv_standard') => ({ ...CLASS_DEFAULTS, printer: 'davinci', quality, ...presetsFor(quality, 'davinci') });
@@ -140,8 +140,9 @@ function read3w(file) {
 test('a .3w file reads back as the same G-code, header and all', async () => {
   const file = await make3w(GCODE);
   const { header, gcode, zip } = read3w(file);
-  assert.equal(gcode, GCODE);
-  assert.equal(header, GCODE.slice(0, GCODE.indexOf('G21')), 'the header is the leading comment lines');
+  assert.equal(gcode, crlf(GCODE), 'the G-code inside has CR LF line endings, as XYZware wrote it');
+  assert.ok(gcode.includes('\r\n') && !/[^\r]\n/.test(gcode), 'every line ends in CR LF');
+  assert.equal(header, crlf(GCODE.slice(0, GCODE.indexOf('G21'))), 'the header is the leading comment lines');
   assert.ok(zip.length > 0x2000, 'more than one encrypted piece');
   const rest = zip.length % 0x2000; // each piece grows to the next 16 bytes, by 16 when already whole
   assert.equal(file.length - BODY_AT, Math.floor(zip.length / 0x2000) * 0x2010 + (rest ? (Math.floor(rest / 16) + 1) * 16 : 0));
@@ -149,11 +150,11 @@ test('a .3w file reads back as the same G-code, header and all', async () => {
 });
 
 test('a header that is a multiple of 16 long still gets a whole padding block', async () => {
-  const head = '; machine = daVinciF20\n;1234567\n'; // 32 bytes
+  const head = '; machine = daVinciF20\r\n;12345\r\n'; // 32 bytes, with the CR LF make3w writes
   assert.equal(head.length, 32);
   const { header, gcode } = read3w(await make3w(`${head}G1 X1\n`));
   assert.equal(header, head);
-  assert.equal(gcode, `${head}G1 X1\n`);
+  assert.equal(gcode, `${head}G1 X1\r\n`);
 });
 
 test('the pieces it is built from', () => {
@@ -161,6 +162,8 @@ test('the pieces it is built from', () => {
   const t = new TextEncoder();
   assert.equal(headerLength(t.encode('; a\n\n  ; b\nG1 X1\n; c\n')), 11);
   assert.equal(headerLength(t.encode('G1 X1\n')), 0);
+  assert.equal(headerLength(t.encode('; a\r\n; b\r\nG1 X1\r\n')), 10);
+  assert.equal(crlf('a\nb\r\nc\rd'), 'a\r\nb\r\nc\r\nd');
   assert.deepEqual([...frameChecksum(Uint8Array.of(255, 255, 2))], [0, 0, 2, 0]);
   assert.equal(hms(3725), '1.2.5');
   assert.equal(hms(59), '0.0.59');

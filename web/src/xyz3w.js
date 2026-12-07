@@ -56,13 +56,20 @@ export function headerLength(bytes) {
   return i;
 }
 
+/** Every line ending as CR LF (lone LF and lone CR too). */
+export const crlf = (text) => String(text).replace(/\r\n|\r|\n/g, '\r\n');
+
 async function encrypt(key, bytes) {
   return new Uint8Array(await crypto.subtle.encrypt({ name: 'AES-CBC', iv: new Uint8Array(16) }, key, bytes));
 }
 
 /** The da Vinci's .3w file for G-code that already has XYZ's header (container/xyz.py). */
 export async function make3w(gcodeText) {
-  const gcode = new TextEncoder().encode(gcodeText);
+  // CR LF line endings inside the file, as XYZware on Windows wrote them (the 2014 sender turns every
+  // LF into CR LF too). 2026-12-07, first USB print on Evan's 2.0A Duo: all 124 frames CheckSumOK, the
+  // printer heated, then showed BUILDING 100% after 5 min with nothing printed, as if the whole file
+  // were one comment line. Any G-code reader takes CR LF, so this costs nothing if that was not it.
+  const gcode = new TextEncoder().encode(crlf(gcodeText));
   if (!gcode.length) throw new Error('There is no G-code to pack.');
   const head = gcode.subarray(0, headerLength(gcode));
   if (head.length + 16 > BODY_AT - HEADER_AT) throw new Error('The G-code header is too long for a .3w file.');
