@@ -86,7 +86,7 @@ test('the page\'s numbers match the slicer\'s (engine/reference) and its machine
     assert.deepEqual([g.material_diameter, e.material_diameter, e.machine_nozzle_size], ['1.75', '1.75', '0.4'], q.id);
     assert.deepEqual([g.acceleration_enabled, g.jerk_enabled], ['False', 'False'], `${q.id}: no M204 / M205 for XYZ's firmware`);
     assert.doesNotMatch(g.machine_start_gcode, /G28|G0\b/, `${q.id}: no homing (the printer does it), no G0`);
-    assert.match(g.machine_start_gcode, /M190 S\{material_bed_temperature_layer_0\}[\s\S]*M109 S\{material_print_temperature_layer_0\}/);
+    assert.doesNotMatch(g.machine_start_gcode, /M1(04|09|40|90)\b/, `${q.id}: no heat lines (the 2.0A Duo sat 8 min on them; the firmware heats from the cartridge)`);
   }
   const py = readFileSync(new URL('../engine/resolve.py', import.meta.url), 'utf8');
   const block = py.slice(py.indexOf('DV_PROFILES = {'), py.indexOf('\n}', py.indexOf('DV_PROFILES = {')));

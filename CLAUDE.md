@@ -201,8 +201,9 @@ Container skeleton (`Desktop\uploadmylaser\uploadmylaser`).
   0,0 front left), on Cura's generic quality files (`res512/quality/fdmprinter/draft|fast`). Three
   profiles `profiles/davinci/umm_dv_{detail,standard,quick}` (0.15 / 0.2 / 0.3, first layer 0.3; PLA
   205/210, bed 60; outer walls 18/20/25 mm/s, travel 100; retraction 2 mm at 30; brim preset; no
-  accel/jerk commands). Start = Rick Carlino's da Vinci 1.0 Cura start (purge lines X3-5, moved to Y40-140 for the 150 plate) plus
-  heat lines, **no G28** (the printer homes itself). The firmware wants XYZ's header first and **no
+  accel/jerk commands). Start = Rick Carlino's da Vinci 1.0 Cura start (purge lines X3-5, moved to Y40-140 for the 150 plate),
+  **no heat lines and Cura's heat prepend off** (2026-12-07 first print: homed, heated both nozzles itself,
+  then sat 8 min on our M190/M109; the firmware heats from the cartridge chip), **no G28** (the printer homes itself). The firmware wants XYZ's header first and **no
   G0**: `container/xyz.py prepare()` (server.py PRINTERS `"xyz": True`). Files end in `-dv.gcode`.
   Two ways onto the printer, both UNTESTED: (1) the G-code on the SD card INSIDE the printer as
   SAMPLE01.gcode, printed from the Demo menu (how Dalton printed on it in 2025, Rick Carlino's way);

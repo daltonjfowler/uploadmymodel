@@ -387,18 +387,18 @@ DV_PROFILES = {
     "dv_quick": ("umm_dv_quick", "draft", {}),
 }
 # The start is the one Rick Carlino printed with on a da Vinci 1.0 (rickcarlino.com, 2021: Cura,
-# Marlin flavour, 0,0 at the front left) with the heat lines added: two purge lines at the left edge,
-# moved from Y80-180 to Y40-140 (same length, same E) to stay on the 2.0A Duo's 150 mm plate.
+# Marlin flavour, 0,0 at the front left): two purge lines at the left edge, moved from Y80-180 to
+# Y40-140 (same length, same E) to stay on the 2.0A Duo's 150 mm plate.
+# No heat lines, like his file: the first real print (2026-12-07, Evan's 2.0A Duo) homed slowly,
+# heated BOTH nozzles (XYZ's firmware does that itself from the cartridge chips) and then sat 8 min
+# on our M140/M104/M190/M109 until it was switched off. The firmware heats to the cartridge's
+# temperature before it runs a file anyway (it overrides the file's numbers, Simplify3D forum).
 # No G28: the printer homes and levels itself before it runs a file, and neither his file nor the
 # 2014 da Vinci samples home. The end turns the heaters off; the printer parks itself.
 DAVINCI_START = """G21 ;millimetres
 G90 ;absolute moves
 M82 ;absolute extrusion
 M107
-M140 S{material_bed_temperature_layer_0}
-M104 S{material_print_temperature_layer_0}
-M190 S{material_bed_temperature_layer_0}
-M109 S{material_print_temperature_layer_0}
 G92 E0
 G1 F1800 E-1
 G92 E0
@@ -421,6 +421,9 @@ DAVINCI_MACHINE = {
     "machine_name": "XYZ da Vinci 2.0A Duo", "machine_width": "150", "machine_depth": "150", "machine_height": "150",
     "machine_heated_bed": "True", "machine_center_is_zero": "False", "machine_gcode_flavor": "RepRap (Marlin/Sprinter)",
     "material_diameter": "1.75",  # the box's "Compatible material diameter"
+    # With no heat lines in the start, CuraEngine would put its own M140/M104/M190/M109 in front
+    # (Cura's "Include ... Temperature" boxes); off, so the file has no wait for the firmware to sit on.
+    "material_bed_temp_prepend": "False", "material_print_temp_prepend": "False",
     "machine_start_gcode": DAVINCI_START, "machine_end_gcode": DAVINCI_END,
 }
 # The printers CuraEngine 5.12 slices (shared/settings.js PRINTERS with engine 'cura512'): Cura
