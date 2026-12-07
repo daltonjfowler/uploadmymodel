@@ -205,17 +205,21 @@ Container skeleton (`Desktop\uploadmylaser\uploadmylaser`).
   **no heat lines and Cura's heat prepend off** (2026-12-07 first print: homed, heated both nozzles itself,
   then sat 8 min on our M190/M109; the firmware heats from the cartridge chip), **no G28** (the printer homes itself). The firmware wants XYZ's header first and **no
   G0**: `container/xyz.py prepare()` (server.py PRINTERS `"xyz": True`). Files end in `-dv.gcode`.
-  Two ways onto the printer, both UNTESTED: (1) the G-code on the SD card INSIDE the printer as
-  SAMPLE01.gcode, printed from the Demo menu (how Dalton printed on it in 2025, Rick Carlino's way);
-  (2) the result card's da Vinci box (`davinciBox`, printer flag `xyzUsb`): web/src/xyz3w.js packs a
-  .3w (zip + AES-128-CBC "@xyzprinting.com", miniMover layout) and web/src/davinci-usb.js sends it with
-  XYZware's v2 USB protocol (115200; XYZ_@3D:0 / 8 / 6 questions, XYZ_@3D:4, M1:MyTest line, 10236-byte
-  frames + byte-sum word). Sending STARTS A PRINT (davinciSendDialog asks first). Every reply goes into
-  "Details for Dalton". 2026-12-07 first real sends: `XYZ_@3D:0\n` answered at once (MDU:dvF200A000,
-  FW_V:2.1.2, PROTOCOL:2), status ET0/ET1/BT, cartridge EE1 ABS 210/90; no M1_OK (a second OFFLINE_OK
-  instead); every frame answers `CheckSumOK:PN:0`; 1262352 bytes in ~12 s. The printer heated (both
-  nozzles, from the chip) and showed BUILDING 100% after 5 min with nothing printed, so the .3w now
-  carries CR LF line endings (xyz3w.js `crlf`, as XYZware/the 2014 sender did); untested. Unknowns
+  Two ways onto the printer: (1) the G-code on the microSD INSIDE the printer (on the main board
+  behind the BACK panel, 2.0A owners say; the 1.0 prints SAMPLE01.gcode from the Demo menu; the old
+  note that Dalton printed this way in 2025 was wrong); (2) the result card's da Vinci box
+  (`davinciBox`, printer flag `xyzUsb`): web/src/davinci-usb.js sends the PLAIN G-code (CR LF, main.js
+  `usbPrintOf`) with XYZware's v2 USB protocol (115200; XYZ_@3D:0 / 8 / 6 / 7 questions, XYZ_@3D:4,
+  M1:MyTest line, 10236-byte frames + byte-sum word). NOT the .3w: the 2014 capture's "mystery" bytes
+  00 00 B9 2E are minimal.gcode's byte sum, so XYZware sent text. "Save as a .3w" (xyz3w.js: zip +
+  AES-128-CBC "@xyzprinting.com", miniMover layout) is only a file. Sending STARTS A PRINT
+  (davinciSendDialog asks first); then the page watches (XYZ_@3D:8 every 3 s, `watch()`), and every
+  log line also goes to /api/dvlog (Worker log only: `npx wrangler tail uploadmymodel --format json
+  --search dvlog`). 2026-12-07 real sends of the .3w: `XYZ_@3D:0\n` answered at once (MDU:dvF200A000,
+  FW_V:2.1.2, PROTOCOL:2), cartridges EE1 ABS 210/90 and EE2 ABS; no M1_OK (a second OFFLINE_OK
+  instead); every frame `CheckSumOK:PN:0`; MCH_STATE 2 idle -> 3 after a send; PRN_STATE 1 heating
+  (both nozzles to ~213, from the chip) then PRN 2 with WORK_PARSENT 100 at once at bed ~71: nothing
+  to print in an encrypted file. Plain G-code is the fix, untested on the printer yet. Unknowns
   still: whether the firmware obeys the file's temperatures or the cartridge chip's, X/Y direction
   (print something lopsided), the chip's filament count, the real plate size, and whether the cold
   second nozzle drags on the print. Tests test/davinci.test.mjs,

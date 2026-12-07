@@ -14,7 +14,7 @@
 //   XYZ_@3D:6  -> EE1:...                                (the cartridge chip: material, metres left)
 //   XYZ_@3D:4  -> OFFLINE_OK (or OFFLINE_FAIL / _NO / _NG)   "take a print file"
 //   M1:MyTest,<bytes>,<h>.<m>.<s>,EE1_OK,EE2_OK -> M1_OK
-//   the .3w file in 10236-byte frames, each followed by the sum of its bytes as a 4-byte big-endian
+//   the PLAIN G-code (CR LF; NOT the .3w: XYZware sent text, see main.js usbPrintOf) in 10236-byte frames, each followed by the sum of its bytes as a 4-byte big-endian
 //   word -> M2_OK / CheckSumOK each (CheckSumFail: send it again; OFFLINE_NO: give up)
 //
 // Questions end in "\n" (XYZware used WriteLine; the capture shows it); miniMover sends none, so if
@@ -256,7 +256,7 @@ export class DaVinciUsb {
   }
 
   /**
-   * Send a .3w file: the printer starts printing it. `onProgress(sentBytes, totalBytes)`.
+   * Send a print (the plain G-code bytes, as XYZware did; not the .3w): the printer starts printing it. `onProgress(sentBytes, totalBytes)`.
    * Returns { frames, unanswered }: frames the printer did not answer (miniMover sends on regardless).
    */
   async send(file, { printTimeS = 0, onProgress, signal } = {}) {

@@ -165,6 +165,9 @@ test('the pieces it is built from', () => {
   assert.equal(headerLength(t.encode('; a\r\n; b\r\nG1 X1\r\n')), 10);
   assert.equal(crlf('a\nb\r\nc\rd'), 'a\r\nb\r\nc\r\nd');
   assert.deepEqual([...frameChecksum(Uint8Array.of(255, 255, 2))], [0, 0, 2, 0]);
+  // The 2014 XYZware capture (jasongao/DaVinci1.0 print-to-davinci.py) sent minimal.gcode (711 bytes,
+  // CR LF) as plain text and then 00 00 B9 2E: its byte sum. So USB carries G-code, not the .3w.
+  assert.deepEqual([...frameChecksum(new Uint8Array(711).fill(66).map((b, i) => (i < 480 ? 67 : 66)))], [0, 0, 0xb9, 0x2e]);
   assert.equal(hms(3725), '1.2.5');
   assert.equal(hms(59), '0.0.59');
   assert.deepEqual(cartridge('EE1:5a,50,570000,343144,120000,72548,210,90,5448,5553,30313132,52,0'),

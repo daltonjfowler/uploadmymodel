@@ -19,7 +19,7 @@ import { closeHolesIfBetter } from './mesh-repair.js';
 import { PLANE_DIRS, planeAlong } from './plane-cut.js';
 import { PrinterUsb, cardLines, sdName } from './printer-usb.js';
 import { DaVinciUsb, describeStatus } from './davinci-usb.js';
-import { make3w } from './xyz3w.js';
+import { crlf, make3w } from './xyz3w.js';
 import { clearPlate, loadPlate, savePlate } from './plate-store.js';
 import { SettingsPanel } from './settings-panel.js';
 import { splitParts } from './split.js';
@@ -2250,6 +2250,17 @@ async function threeWOf(blob) {
   return { file: await make3w(text), printTimeS: Number(/^; print_time = (\d+)/m.exec(text)?.[1]) || 0 };
 }
 
+/**
+ * What goes over USB: the PLAIN G-code (XYZ header first, CR LF), not the .3w. XYZware did the same:
+ * the 2014 capture's "mystery" 4 bytes after minimal.gcode (00 00 B9 2E) are that text's byte sum.
+ * 2026-12-07: three sends of the encrypted .3w were taken (CheckSumOK) and heated, then went from
+ * heating straight to WORK_PARSENT:100 with nothing printed: there was no G-code in what it got.
+ */
+async function usbPrintOf(blob) {
+  const text = crlf(await blob.text());
+  return { file: new TextEncoder().encode(text), printTimeS: Number(/^; print_time = (\d+)/m.exec(text)?.[1]) || 0 };
+}
+
 async function saveThreeW() {
   if (!slice.blob || slice.stale) return;
   try {
@@ -2270,7 +2281,7 @@ async function sendToDavinci() {
   const blob = slice.blob;
   let packed;
   try {
-    packed = await threeWOf(blob);
+    packed = await usbPrintOf(blob);
   } catch (err) {
     dv = { state: 'error', message: err.message };
     renderAction();

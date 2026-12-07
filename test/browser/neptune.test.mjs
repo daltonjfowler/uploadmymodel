@@ -134,8 +134,27 @@ const bedX = (page) => page.evaluate(() => window.umm.viewer.printer.bed.x);
       async open() {}, async close() {},
       writable: { getWriter: () => ({
         async write(bytes) {
+          if (port.expect > 0) { // a print: frames and their 4-byte sums, in turn
+            if (!window.__dvFirst) window.__dvFirst = new TextDecoder().decode(bytes.slice(0, 200));
+            port.expect -= bytes.length;
+            port.sumNext = !port.sumNext;
+            if (!port.sumNext) port.queue.push(new TextEncoder().encode('CheckSumOK:PN:0\r\n'));
+            port.wake?.();
+            return;
+          }
           const cmd = new TextDecoder().decode(bytes).trim();
           window.__dvSaid.push(cmd);
+          const m1 = /^M1:MyTest,(\d+),/.exec(cmd);
+          if (m1) {
+            window.__dvLen = Number(m1[1]);
+            port.expect = window.__dvLen + 4 * Math.ceil(window.__dvLen / 10236);
+            port.sumNext = false;
+          }
+          if (cmd === 'XYZ_@3D:4' || m1) { // the real 2.0A answers M1 with a second OFFLINE_OK
+            port.queue.push(new TextEncoder().encode('OFFLINE_OK\r\n'));
+            port.wake?.();
+            return;
+          }
           const n = window.__dvSaid.filter((c) => c === 'XYZ_@3D:8').length;
           const lines = {
             'XYZ_@3D:0': ['XYZ_@3D:start', 'MDU:dvF200A000', 'FW_V:2.1.2', 'MCH_ID:3F20APUS5TH66FT193', 'PROTOCOL:2'],
@@ -175,6 +194,18 @@ const bedX = (page) => page.evaluate(() => window.umm.viewer.printer.bed.x);
   const fw = forwarded.flatMap((f) => f.lines);
   check('watch: the log also goes to /api/dvlog, one id', [/MDU:dvF200A000/.test(fw.join(' ')), fw.some((l) => /watch: .*PRN 1/.test(l)), new Set(forwarded.map((f) => f.id)).size, forwarded.every((f) => /^[0-9a-f]{8}$/.test(f.id))], [true, true, 1, true]);
   check('watch: stopped, log kept', [/Stopped watching/.test(await page.$eval('#dvBox .advice', (e) => e.textContent)), await page.$$eval('#dvBox details', (d) => d.length)], [true, 1]);
+  // Send: the PLAIN G-code goes over USB (as XYZware did), not the .3w; then it watches.
+  await page.click('#dvBox button:has-text("Send to the da Vinci")');
+  await page.waitForSelector('#davinciSendDialog[open]', { timeout: 5000 });
+  await page.click('#davinciSendDialog button[value="ok"]');
+  await page.waitForSelector('#dvWatch', { timeout: 30000 });
+  const first = await page.evaluate(() => window.__dvFirst ?? '');
+  // (The slice is stubbed here: its 3 lines come back as plain text with CR LF, 33 + 3 bytes.)
+  check('send: the plain G-code with CR LF, not a .3w', [first, first.includes('3DPFNKG13WTW')], [';FLAVOR:Marlin\r\n;LAYER:0\r\nG1 X1 Y1\r\n', false]);
+  check('send: M1 names the G-code length', await page.evaluate(() => window.__dvLen), 36);
+  await page.click('#dvBox button:has-text("Stop watching")');
+  await page.waitForFunction(() => /Stopped watching/.test(document.querySelector('#dvBox .advice')?.textContent ?? ''), null, { timeout: 8000 }).catch(() => {});
+  check('send: sent, then watched, then stopped', /Sent to the da Vinci.*Stopped watching/.test(await page.$eval('#dvBox .advice', (e) => e.textContent)), true);
   await ctx.close();
 }
 // The Elegoo Neptune 4 Plus (a friend's printer, 2026-12-04), next to the other two.
