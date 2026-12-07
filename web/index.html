@@ -105,6 +105,10 @@
     <div class="right-col">
       <aside id="settings" class="settings card" aria-label="Print settings"></aside>
       <aside id="previewCard" class="settings card preview-card" aria-label="Layer preview" hidden></aside>
+      <!-- Drag (or arrow keys) to share the column between the two cards; double-click puts it back. -->
+      <div id="split" class="split" role="separator" aria-orientation="horizontal" tabindex="0"
+        aria-label="Resize: drag up for a bigger SD card / export card, down for bigger Print settings"
+        title="Drag to resize. Double-click to put it back."></div>
       <section id="action" class="action card" aria-live="polite" aria-label="Slice and save"></section>
     </div>
 

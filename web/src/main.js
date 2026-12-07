@@ -102,6 +102,75 @@ let slice = { state: 'idle' }; // idle | slicing | done | error
 let sliceAbort = null;
 
 initThemeButton($('#theme'));
+setupSplit();
+
+// ---- The bar between Print settings and the SD card / export card ---------------------------------
+// Dalton 2026-12-07: "let the user scale one vs the other". Drag it, or focus it and use the arrow keys
+// (Shift for bigger steps, Home / End for the ends); double-click or Escape puts it back. The height is
+// kept in this browser. Phones stack the cards and hide the bar (style.css).
+function setupSplit() {
+  const KEY = 'umm.actionHeight';
+  const MIN = 150; // the header, one line and the pinned button
+  const SETTINGS_MIN = 120; // the Print settings header and a little of its body
+  const col = document.querySelector('.right-col');
+  const bar = $('#split');
+  const action = $('#action');
+  if (!col || !bar || !action) return;
+  const max = () => Math.max(MIN, col.clientHeight - SETTINGS_MIN - 12);
+  const read = () => Number(localStorage.getItem(KEY)) || 0;
+  const apply = (h, save) => {
+    bar.setAttribute('aria-valuemin', String(MIN));
+    bar.setAttribute('aria-valuemax', String(Math.round(max())));
+    if (!h) {
+      col.classList.remove('sized');
+      col.style.removeProperty('--action-h');
+      // A focusable separator must say where it is: the card's own height when nobody has dragged it.
+      bar.setAttribute('aria-valuenow', String(Math.round(action.getBoundingClientRect().height)));
+      if (save) try { localStorage.removeItem(KEY); } catch { /* private window */ }
+      return;
+    }
+    const px = Math.round(Math.min(max(), Math.max(MIN, h)));
+    col.style.setProperty('--action-h', `${px}px`);
+    col.classList.add('sized');
+    bar.setAttribute('aria-valuenow', String(px));
+    if (save) try { localStorage.setItem(KEY, String(px)); } catch { /* private window */ }
+  };
+  apply(read(), false);
+  addEventListener('resize', () => apply(read(), false));
+  bar.addEventListener('pointerdown', (e) => {
+    if (e.button !== 0) return;
+    e.preventDefault();
+    bar.focus();
+    bar.setPointerCapture(e.pointerId);
+    bar.classList.add('dragging');
+    document.body.classList.add('splitting');
+    const bottom = action.getBoundingClientRect().bottom;
+    const move = (ev) => apply(bottom - ev.clientY - 6, false);
+    const up = () => {
+      bar.classList.remove('dragging');
+      document.body.classList.remove('splitting');
+      bar.removeEventListener('pointermove', move);
+      bar.removeEventListener('pointerup', up);
+      bar.removeEventListener('pointercancel', up);
+      if (col.classList.contains('sized')) apply(action.getBoundingClientRect().height, true);
+    };
+    bar.addEventListener('pointermove', move);
+    bar.addEventListener('pointerup', up);
+    bar.addEventListener('pointercancel', up);
+  });
+  bar.addEventListener('dblclick', () => apply(0, true));
+  bar.addEventListener('keydown', (e) => {
+    const now = action.getBoundingClientRect().height;
+    const step = e.shiftKey ? 64 : 16;
+    if (e.key === 'ArrowUp') apply(now + step, true);
+    else if (e.key === 'ArrowDown') apply(now - step, true);
+    else if (e.key === 'Home') apply(max(), true);
+    else if (e.key === 'End') apply(MIN, true);
+    else if (e.key === 'Escape') apply(0, true);
+    else return;
+    e.preventDefault();
+  });
+}
 viewer.setTheme(isDark() ? 'dark' : 'light');
 onThemeChange(() => viewer.setTheme(isDark() ? 'dark' : 'light'));
 
