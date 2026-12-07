@@ -75,6 +75,7 @@ button.linkbtn:hover:not(:disabled) { color: var(--accent); background: none; }
 .grow { flex: 1; }
 .toplink, .themebtn { background: transparent; border-color: transparent; color: var(--muted); }
 .toplink:hover, .themebtn:hover { color: var(--ink); }
+.tl-short { display: none; }
 
 /* ---- Stage: the 3D view with floating cards ---- */
 .stage-area { position: relative; min-height: 0; overflow: hidden; }
@@ -330,10 +331,25 @@ input[type=range]::-moz-range-thumb { width: 14px; height: 14px; border-radius: 
 .views button:hover { color: var(--ink); }
 
 /* ---- Bottom right: action ---- */
+/* A fixed header (like Print settings) on top; only the body under it scrolls. */
 .action {
-  margin-top: auto; flex: 0 1 auto; min-height: 0; overflow: auto; padding: 12px;
-  display: grid; gap: 8px;
+  margin-top: auto; flex: 0 1 auto; min-height: 0; overflow: hidden; padding: 0;
+  display: flex; flex-direction: column;
 }
+.action-head {
+  flex: none; display: grid; grid-template-columns: auto 1fr auto; align-items: center; gap: 10px;
+  padding: 11px 12px; border-bottom: 1px solid var(--line);
+}
+/* At least room for the name field above the pinned button: on a Chromebook window the settings
+   card took nearly all of the column and left a sliver. */
+.action:has(.name-field) { min-height: min(232px, calc(50% - 6px)); }
+.action-body { flex: 1 1 auto; min-height: 0; overflow: auto; padding: 12px; display: grid; gap: 8px; align-content: start; }
+.action-foot { flex: none; display: grid; gap: 8px; padding: 8px 12px 10px; border-top: 1px solid var(--line); }
+.action-foot:empty { display: none; }
+.action-head .file-name { font-size: .8rem; }
+.name-field.no-name input { border-color: var(--warn); }
+.name-hint { margin: -2px 0 0; font-size: .8rem; color: var(--warn); }
+.profile-tag.busy { background: var(--accent-soft); color: var(--accent); }
 .action-empty { margin: 0; color: var(--muted); text-align: center; }
 .name-field { display: grid; grid-template-columns: auto 1fr; align-items: center; gap: 10px; font-weight: 600; font-size: .9rem; }
 .name-field input { border: 1px solid var(--line); border-radius: 7px; padding: 7px 9px; background: var(--card2); min-width: 0; }
@@ -510,15 +526,27 @@ ul.plain { margin: 0; padding-left: 20px; color: var(--muted); }
 
 /* ---- Small screens: stack the cards instead of floating them ---- */
 @media (max-width: 900px) {
-  .chip-text small, .toplink { display: none; }
-  .page .toplink { display: inline; } /* the teacher page keeps its way back to the student page */
-  .titlebar .teacher-link { display: inline-block; } /* Dalton 2026-12-05: teachers on a phone need it too */
+  /* Dalton 2026-12-06: Help and About stay on narrow screens (they used to vanish); the bar wraps instead
+     of running off the edge. "How to print" says "Help" to save room. */
+  .chip-text small { display: none; }
+  .titlebar { flex-wrap: wrap; row-gap: 6px; }
+  .toplink { padding-inline: 6px; }
+  .tl-long { display: none; }
+  .tl-short { display: inline; }
   .settings { width: min(352px, calc(100% - 24px)); }
   .action { width: min(352px, calc(100% - 24px)); }
   .objects { display: none; }
   .tool-panel { left: 88px; right: 12px; width: auto; max-width: 300px; }
 }
+/* Short screens (a Chromebook window): the tools get smaller but keep their names (2026-12-06; they
+   were icons only, and new students do not know the icons). Only a very short window drops the names. */
 @media (max-height: 700px) and (min-width: 641px) {
+  .tool { width: 50px; gap: 1px; padding: 4px 2px 3px; }
+  .tool .ti { font-size: 1.05rem; }
+  .tool .tl { font-size: .6rem; }
+  .tool-panel { left: 80px; }
+}
+@media (max-height: 580px) and (min-width: 641px) {
   .tool { width: 46px; padding: 6px 2px; }
   .tool .tl { display: none; }
   .tool-panel { left: 76px; }
@@ -530,7 +558,14 @@ ul.plain { margin: 0; padding-left: 20px; color: var(--muted); }
   html, body { height: auto; }
   body { display: block; min-height: 100vh; min-height: 100dvh; overflow: auto; }
   .titlebar { flex-wrap: wrap; gap: 8px; }
-  .chip { display: none; }
+  /* The printer the student is slicing for, on its own row under the bar (it used to be hidden). */
+  .chip { order: 10; flex: 1 1 100%; border-radius: 10px; padding: 6px 10px; }
+  /* Dark | Light goes up beside the name, so Steps, Help, About and Teacher share one row. */
+  .themebtn { order: -1; margin-left: auto; }
+  .brand { order: -2; }
+  .titlebar > .grow { display: none; }
+  .chip-text { flex: 1; }
+  .chip-text small { display: block; }
   .stage-area { overflow: visible; display: block; padding: 10px 10px 16px; }
   .viewport { position: relative; inset: auto; height: var(--view-h); border-radius: var(--radius); overflow: hidden; border: 1px solid var(--line); }
   .open-group { top: 20px; left: 20px; }
@@ -542,7 +577,7 @@ ul.plain { margin: 0; padding-left: 20px; color: var(--muted); }
   .tool .tl { display: none; }
   .tool-sep { width: 1px; height: auto; margin: 4px 3px; }
   /* The tool panel goes below the view instead of covering it. */
-  .tool-panel { position: static; width: auto; max-height: none; margin-top: 10px; }
+  .tool-panel { position: static; width: auto; max-width: none; max-height: none; margin-top: 10px; }
   .empty { inset: auto; top: 10px; left: 10px; right: 10px; height: var(--view-h); }
   .empty-card { max-width: calc(100% - 24px); padding: 14px 12px; }
   .empty-card img { width: 36px; height: 36px; }

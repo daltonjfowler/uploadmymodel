@@ -109,7 +109,9 @@ onThemeChange(() => viewer.setTheme(isDark() ? 'dark' : 'light'));
 
 // `key`: a new toast with the same key replaces the old one (so ten quick Undos show one toast).
 // One button: `action` + `actionLabel`. Several: `actions: [{ label, run }]`.
-function toast(message, { kind = 'info', action, actionLabel, actions = [], timeout = 6000, key } = {}) {
+// `model`: the toast is about that model, so it goes when the model leaves the plate or Preview opens
+// (Dalton 2026-12-06: the sample's "Show me" stayed up over a G-code preview).
+function toast(message, { kind = 'info', action, actionLabel, actions = [], timeout = 6000, key, model } = {}) {
   const box = $('#toasts');
   if (key) box.querySelector(`[data-key="${key}"]`)?.remove();
   while (box.children.length >= 3) box.firstElementChild.remove();
@@ -117,6 +119,10 @@ function toast(message, { kind = 'info', action, actionLabel, actions = [], time
   // Several buttons go on their own row under the message.
   const cls = `toast ${kind}${actions.length > 1 ? ' many' : ''}`;
   const t = el('div', { class: cls, role: kind === 'error' ? 'alert' : 'status', 'data-key': key });
+  if (model) {
+    t.dataset.model = '';
+    t.forModel = model;
+  }
   t.append(el('span', {}, message));
   for (const a of actions) {
     const b = el('button', { type: 'button', class: 'toast-action' }, a.label);
@@ -131,6 +137,13 @@ function toast(message, { kind = 'info', action, actionLabel, actions = [], time
   t.append(x);
   box.append(t);
   if (timeout) setTimeout(() => t.remove(), timeout);
+}
+
+/** Close the toasts about models: all of them, or those whose model is no longer on the plate. */
+function dropModelToasts(all = false) {
+  for (const t of $('#toasts').querySelectorAll('[data-model]')) {
+    if (all || !viewer.models.includes(t.forModel)) t.remove();
+  }
 }
 
 function busy(text) {
@@ -151,11 +164,12 @@ $('#open').addEventListener('click', openPicker);
 $('#emptyOpen').addEventListener('click', openPicker);
 $('#sample').addEventListener('click', () => {
   const s = sampleModel();
-  viewer.addModel(s.name, s.positions);
+  const model = viewer.addModel(s.name, s.positions);
   toast('This test piece has an arm sticking out. Its underside hangs in the air, so it needs supports.', {
     action: () => viewer.setView('below'),
     actionLabel: 'Show me',
     timeout: 12000,
+    model,
   });
 });
 
@@ -258,6 +272,7 @@ function checkHealth(model, { quiet = false } = {}) {
     toast(`"${model.name}" has holes or broken edges, so it may print with gaps. If the print looks wrong, fix the model or export it again.`, {
       kind: 'warn',
       timeout: 15000,
+      model,
       ...(openEdges ? { action: () => closeModelHoles(model), actionLabel: 'Close holes' } : {}),
     });
   }, { timeout: 3000 });
@@ -268,13 +283,13 @@ function closeModelHoles(model) {
   if (!viewer.models.includes(model)) return;
   const r = closeHolesIfBetter(viewer.modelMm(model));
   if (!r.filled) {
-    toast(`Could not close the holes in "${model.name}". Fix it in the program it came from, or export it again.`, { kind: 'warn', timeout: 10000 });
+    toast(`Could not close the holes in "${model.name}". Fix it in the program it came from, or export it again.`, { kind: 'warn', timeout: 10000, model });
     return;
   }
   const made = viewer.replaceModel(model, r.positions, 'close holes');
   if (!made) return;
   const left = r.openAfter ? ' Some small gaps are still there.' : '';
-  toast(`Closed ${r.filled === 1 ? 'a hole' : `${r.filled} holes`} in "${made.name}".${left}`, { kind: r.openAfter ? 'warn' : 'info', timeout: 8000 });
+  toast(`Closed ${r.filled === 1 ? 'a hole' : `${r.filled} holes`} in "${made.name}".${left}`, { kind: r.openAfter ? 'warn' : 'info', timeout: 8000, model: made });
   checkHealth(made, { quiet: true });
 }
 
@@ -294,10 +309,11 @@ function checkUnits(model) {
     const metersFits = s.x * 1000 <= bed.x && s.y * 1000 <= bed.y && s.z * 1000 <= bed.z;
     if (metersFits) actions.push({ label: 'Meters (Blender): ×1000', run: grow(1000, 'meters to mm') });
     const question = metersFits ? 'Was it made in inches, or in meters (Blender)?' : 'Was it made in inches?';
-    toast(`"${model.name}" is tiny (${fmt(biggest, biggest < 1 ? 2 : 1)} mm). ${question}`, { actions, timeout: 15000 });
+    toast(`"${model.name}" is tiny (${fmt(biggest, biggest < 1 ? 2 : 1)} mm). ${question}`, { actions, timeout: 15000, model });
   } else if (!viewer.checkFit(model)) {
     toast(`"${model.name}" is bigger than the printer.`, {
       kind: 'warn',
+      model,
       action: () => viewer.models.includes(model) && viewer.scaleToFit(model),
       actionLabel: 'Shrink to fit',
       timeout: 15000,
@@ -1755,24 +1771,49 @@ function defaultFileName() {
 }
 
 function renderAction() {
-  const card = $('#action');
+  const root = $('#action');
   const models = viewer.models;
   const outside = models.filter((m) => m.outside);
-  card.innerHTML = '';
+  root.innerHTML = '';
 
-  if (stage === 'preview' && previewSource?.kind === 'file') {
+  // Dalton 2026-12-06: a header like "Print settings" that stays put while the card scrolls under it.
+  const where = storageFor(panel.value.printer); // "SD card", or "USB stick" for the Replicator+
+  const tag = slice.state === 'done' && slice.download ? ['Ready', 'ok']
+    : slice.state === 'slicing' ? ['Slicing', 'busy'] : null;
+  // The line under the title is the file name it saves as (it replaced the "Saved as" line), or
+  // the file being looked at in Preview.
+  const previewing = stage === 'preview' && previewSource?.kind === 'file';
+  const summary = previewing ? `<span class="settings-summary">Preview only: ${esc(previewSource.name)}</span>`
+    : models.length ? `<span class="settings-summary file-name" id="fileNamePreview" title="Letters, numbers and dashes only. Short names are easiest to find on the printer screen.">${esc(fileName())}</span>`
+    : `<span class="settings-summary">Your file for the ${esc(where)}</span>`;
+  const head = el('div', { class: 'action-head' });
+  head.innerHTML = `
+    <span class="settings-icon" aria-hidden="true">💾</span>
+    <span class="settings-title">
+      <strong>${esc(where)} / export settings</strong>
+      ${summary}
+    </span>
+    ${tag ? `<span class="profile-tag ${tag[1]}">${tag[0]}</span>` : ''}`;
+  // The body is what scrolls, so it takes the keyboard stop the whole card used to have.
+  const card = el('div', { class: 'action-body', tabindex: '0' });
+  // Dalton 2026-12-06: the main button (Slice, Cancel, Save) is pinned under the body. On a Chromebook
+  // window it sat below the fold of this card, and nothing showed it was there.
+  const foot = el('div', { class: 'action-foot' });
+  root.append(head, card, foot);
+
+  if (previewing) {
     const p = el('p', { class: 'action-empty' });
     p.append('Previewing ', el('strong', {}, previewSource.name), ' from this computer. It is not changed.');
     card.append(p);
     const back = el('button', { type: 'button', class: 'wide' }, '← Back to Prepare');
     back.addEventListener('click', () => setStage('prepare'));
-    card.append(back);
+    foot.append(back);
     return;
   }
 
   if (!models.length) {
     card.innerHTML = `<p class="action-empty">Open a model to start.</p>`;
-    card.append(el('button', { type: 'button', class: 'primary big wide', disabled: '' }, 'Slice'));
+    foot.append(el('button', { type: 'button', class: 'primary big wide', disabled: '' }, 'Slice'));
     return;
   }
 
@@ -1787,9 +1828,21 @@ function renderAction() {
     } catch { /* fine */ }
     $('#fileNameInput').placeholder = defaultFileName();
     $('#fileNamePreview').textContent = fileName();
+    showNameHint();
   });
   nameRow.append(input);
   card.append(nameRow);
+  // Dalton 2026-12-06: the name is not required, but without it the teacher cannot tell whose print
+  // it is. A gentle nudge, never a block.
+  const nameHint = el('p', { class: 'name-hint', id: 'nameHint' }, 'Add your name so your teacher knows whose print this is.');
+  input.setAttribute('aria-describedby', 'nameHint');
+  const showNameHint = () => {
+    const empty = !input.value.trim();
+    nameHint.hidden = !empty;
+    nameRow.classList.toggle('no-name', empty); // not .empty: that is the drop-zone box
+  };
+  showNameHint();
+  card.append(nameHint);
 
   // The file name on the SD card: filled in for them, theirs to change.
   const fileRow = el('label', { class: 'name-field file-field' });
@@ -1807,10 +1860,6 @@ function renderAction() {
   fileWrap.append(fileInput, el('span', { class: 'file-ext', 'aria-hidden': 'true' }, `.${fileExtFor(panel.value.printer)}`));
   fileRow.append(fileWrap);
   card.append(fileRow);
-  const fn = el('p', { class: 'file-name' });
-  fn.innerHTML = `<span aria-hidden="true">💾</span> Saved as <span id="fileNamePreview">${esc(fileName())}</span>`;
-  fn.title = 'Letters, numbers and dashes only. Short names are easiest to find on the printer screen.';
-  card.append(fn);
 
   const sum = el('p', { class: 'action-summary' }, summarize(panel.value));
   card.append(sum);
@@ -1878,7 +1927,7 @@ function renderAction() {
       if (slice.ticket) fetch(`/api/slice/line?ticket=${slice.ticket}`, { method: 'DELETE' }).catch(() => {});
       sliceAbort?.abort();
     });
-    card.append(cancel);
+    foot.append(cancel);
     return;
   }
 
@@ -1903,7 +1952,7 @@ function renderAction() {
     card.append(r);
     const save = el('button', { type: 'button', class: 'primary big wide' }, `💾 Save to ${where}`);
     save.addEventListener('click', () => downloadResult());
-    card.append(save);
+    foot.append(save);
     // After Save the reminder stays in the card: a toast is gone in 9 s, and none showed at all when
     // the browser downloads instead of opening a save window (Firefox, Brave, some Chrome setups).
     if (slice.saved?.how === 'picker') {
@@ -1929,7 +1978,7 @@ function renderAction() {
   }
   const go = el('button', { type: 'button', class: 'primary big wide', disabled: outside.length || closed ? '' : null }, 'Slice');
   go.addEventListener('click', () => runSlice());
-  card.append(go);
+  foot.append(go);
 }
 
 // ---- Copy to the printer over USB ---------------------------------------------------------------
@@ -2398,6 +2447,7 @@ function plateChanged() {
   if (!n) customFileName = ''; // a new plate gets a new name
   $('#empty').hidden = n > 0;
   panel.setPlateInfo({ overhangs: viewer.models.reduce((a, m) => a + m.overhangArea, 0), hasModels: n > 0 });
+  dropModelToasts();
   renderObjects();
   renderAction();
 }
@@ -2577,6 +2627,7 @@ function setStage(next) {
   }
   $('#settings').hidden = next === 'preview';
   $('#previewCard').hidden = next !== 'preview';
+  if (next === 'preview') dropModelToasts(true);
   if (viewer.layFlatPicking) viewer.startLayFlatPick(false);
   renderPreviewCard();
   renderTools();
