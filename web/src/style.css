@@ -347,6 +347,9 @@ input[type=range]::-moz-range-thumb { width: 14px; height: 14px; border-radius: 
 /* At least room for the name field above the pinned button: on a Chromebook window the settings
    card took nearly all of the column and left a sliver. */
 .action:has(.name-field) { min-height: min(232px, calc(50% - 6px)); }
+/* And room for the header, one line and the pinned button in every other state (2026-12-06: with all six
+   printers on, the printer list squeezed the empty card and cut Slice off at the bottom). */
+.action:has(.action-foot > *) { min-height: min(176px, calc(50% - 6px)); }
 .action-body { flex: 1 1 auto; min-height: 0; overflow: auto; padding: 12px; display: grid; gap: 8px; align-content: start; }
 .action-foot { flex: none; display: grid; gap: 8px; padding: 8px 12px 10px; border-top: 1px solid var(--line); }
 .action-foot:empty { display: none; }
