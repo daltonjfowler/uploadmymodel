@@ -637,7 +637,36 @@ async function handleApi(request, env, url, ctx) {
     if (request.method !== 'POST') return json(405, { error: 'method', message: 'Use POST.' });
     return handleSlice(request, env);
   }
+  if (url.pathname === '/api/dvlog') return handleDvLog(request, env);
   return json(404, { error: 'not_found', message: 'No such API.' });
+}
+
+// The da Vinci box's USB log (web/src/main.js dvForwarder), passed on so Dalton (and Claude, with
+// `wrangler tail`) can watch Evan's printer while it is tested (2026-12-07: prints sat at 100%).
+// Printer answers only (model, firmware, temperatures, cartridge, frames), never anything about the
+// student. Written to the Worker log and nowhere else; nothing is kept in KV.
+export const DVLOG_MAX_LINES = 60;
+export const DVLOG_MAX_LINE = 400;
+async function handleDvLog(request, env) {
+  if (request.method !== 'POST') return json(405, { error: 'method', message: 'Use POST.' });
+  if (await overLimit(env.API_RATE_IP, request)) return json(429, { error: 'busy', message: 'Too many requests from your network. Wait a minute and try again.' });
+  const text = await request.text();
+  if (text.length > 32 * 1024) return json(413, { error: 'size', message: 'Too much at once.' });
+  let body;
+  try {
+    body = JSON.parse(text);
+  } catch {
+    return json(400, { error: 'json', message: 'Send JSON.' });
+  }
+  const id = String(body?.id ?? '');
+  const lines = body?.lines;
+  if (!/^[0-9a-f]{8}$/.test(id) || !Array.isArray(lines) || !lines.length || lines.length > DVLOG_MAX_LINES
+    || lines.some((l) => typeof l !== 'string' || l.length > DVLOG_MAX_LINE)) {
+    return json(400, { error: 'lines', message: 'Bad log.' });
+  }
+  // Printable characters only, so nothing odd lands in the log.
+  console.log(JSON.stringify({ message: 'dvlog', id, lines: lines.map((l) => l.replace(/[^\x20-\x7e°·…✓]/g, '?')) }));
+  return new Response(null, { status: 204 });
 }
 
 export default {

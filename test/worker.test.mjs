@@ -694,3 +694,28 @@ test('teacher gate: nothing set up (no shared key, no accounts) refuses every te
     console.error = quiet;
   }
 });
+
+test('/api/dvlog passes the da Vinci USB log to the Worker log, checked, and keeps nothing', async () => {
+  const logged = [];
+  const realLog = console.log;
+  console.log = (s) => logged.push(s);
+  const post = (body, method = 'POST') => worker.fetch(new Request('https://uploadmymodel.com/api/dvlog', {
+    method, headers: { 'content-type': 'application/json', 'cf-connecting-ip': '203.0.113.9' },
+    body: method === 'POST' ? (typeof body === 'string' ? body : JSON.stringify(body)) : undefined,
+  }), env());
+  try {
+    let res = await post({ id: '0a1b2c3d', lines: ['1.0s < MDU:dvF200A000', 'watch: 42% · nozzles 210 / 208 °C', 'bad\u0007char'] });
+    assert.equal(res.status, 204);
+    assert.deepEqual(JSON.parse(logged.at(-1)), { message: 'dvlog', id: '0a1b2c3d', lines: ['1.0s < MDU:dvF200A000', 'watch: 42% · nozzles 210 / 208 °C', 'bad?char'] });
+    const n = logged.length;
+    for (const bad of [{ id: 'nope', lines: ['x'] }, { id: '0a1b2c3d', lines: [] }, { id: '0a1b2c3d', lines: ['x'.repeat(401)] },
+      { id: '0a1b2c3d', lines: Array(61).fill('x') }, { id: '0a1b2c3d', lines: [5] }, 'not json']) {
+      res = await post(bad);
+      assert.equal(res.status, 400, JSON.stringify(bad).slice(0, 40));
+    }
+    assert.equal((await post(null, 'GET')).status, 405);
+    assert.equal(logged.length, n, 'nothing logged for a bad request');
+  } finally {
+    console.log = realLog;
+  }
+});

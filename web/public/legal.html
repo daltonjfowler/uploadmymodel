@@ -48,6 +48,7 @@
     <li>Teachers sign in with their own password. The server keeps each teacher's name and a salted hash of the password (never the password itself), plus a short list of recent teacher changes with who made them.</li>
     <li>Your browser keeps these on this device only: your plate (in IndexedDB, so it comes back after a reload), your name, the print settings you changed, a random id used only to keep the slicer fair between students, your theme, and the class phrase for the open tab only. On the teacher page, the teacher's sign-in is kept in the browser until they press <em>Sign out</em>.</li>
     <li>No accounts, no cookies, no ads, no tracking. Cloudflare adds a Web Analytics script to the site; this site's security settings block it, so it collects nothing.</li>
+    <li>When the da Vinci printer is connected over USB, what the printer answers (its model, firmware, temperatures, cartridge and progress) is sent to the server's log so the teacher can help with it. Nothing about the student is in it, and it is kept only as long as the request logs below.</li>
     <li>The site runs on Cloudflare. Like any web host, Cloudflare keeps short request logs (for example the page asked for, the time, the browser and the network address) for up to 7 days, to keep the site running. They are not used for anything else.</li>
     <li>Your browser may keep your own settings and work (for example your theme, and your plate and your name) on this device only. Clearing site data removes them.</li>
   </ul>

@@ -2103,7 +2103,7 @@ function davinciBox() {
   if (dv.state === 'watching') {
     // Asking the printer what it is doing every 3 s (questions only), for Dalton's debugging.
     if (dv.message) box.append(el('p', { class: 'advice' }, dv.message));
-    box.append(el('p', { class: 'note' }, 'Watching the da Vinci (it is only asked questions, never told to do anything):'));
+    box.append(el('p', { class: 'note' }, 'Watching the da Vinci (it is only asked questions, never told to do anything). These lines also go to Dalton:'));
     box.append(el('p', { class: 'note', id: 'dvWatch' }, dv.watch ?? 'Asking…'));
     const log = el('pre', { class: 'note', id: 'dvLog' }, dv.details ?? '');
     log.style.cssText = 'max-height:14em;overflow:auto;white-space:pre-wrap;font-size:11px';
@@ -2152,6 +2152,27 @@ function paintDv() {
     log.textContent = dv.details ?? '';
     if (atEnd) log.scrollTop = log.scrollHeight;
   }
+}
+
+/**
+ * Pass the USB log on to the server every 3 s (/api/dvlog: printer answers only, written to the
+ * Worker log, not kept), so Dalton can watch a test from his own computer. Returns stop(), which
+ * sends what is left.
+ */
+function dvForwarder(printer) {
+  const id = [...crypto.getRandomValues(new Uint8Array(4))].map((b) => b.toString(16).padStart(2, '0')).join('');
+  let sent = 0;
+  const flush = () => {
+    if (sent > printer.log.length) sent = 0; // the log dropped its oldest lines
+    while (sent < printer.log.length) {
+      const lines = printer.log.slice(sent, sent + 60).map((l) => l.slice(0, 400));
+      sent += lines.length;
+      fetch('/api/dvlog', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ id, lines }), keepalive: true })
+        .catch(() => {});
+    }
+  };
+  const timer = setInterval(flush, 3000);
+  return () => { clearInterval(timer); flush(); };
 }
 
 /** The questions asked before a send or a watch: which cartridges are in, and the status. */
@@ -2205,6 +2226,7 @@ async function watchOnlyDavinci() {
     return; // no printer picked
   }
   const printer = new DaVinciUsb(port);
+  const stopForwarding = dvForwarder(printer); // the log also goes to Dalton (/api/dvlog)
   dv = { state: 'working', status: 'Connecting to the da Vinci…', progress: 0 };
   renderAction();
   try {
@@ -2217,6 +2239,7 @@ async function watchOnlyDavinci() {
     dv = { state: 'error', message: err.message, details: printer.log.join('\n') };
   } finally {
     dvAbort = null;
+    stopForwarding();
     await printer.close();
   }
   renderAction();
@@ -2263,6 +2286,7 @@ async function sendToDavinci() {
     return; // no printer picked
   }
   const printer = new DaVinciUsb(port);
+  const stopForwarding = dvForwarder(printer); // the log also goes to Dalton (/api/dvlog)
   dvAbort = new AbortController();
   dv = { state: 'working', status: 'Connecting to the da Vinci…', progress: 0 };
   renderAction();
@@ -2294,6 +2318,7 @@ async function sendToDavinci() {
     console.warn('da Vinci send failed', err, printer.log);
   } finally {
     dvAbort = null;
+    stopForwarding();
     await printer.close();
   }
   if (slice.stale) {

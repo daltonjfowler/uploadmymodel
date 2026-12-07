@@ -161,6 +161,8 @@ const bedX = (page) => page.evaluate(() => window.umm.viewer.printer.bed.x);
     };
     Object.defineProperty(navigator, 'serial', { configurable: true, value: { requestPort: async () => port } });
   });
+  const forwarded = [];
+  await ctx.route('**/api/dvlog', (r) => { forwarded.push(JSON.parse(r.request().postData())); r.fulfill({ status: 204 }); });
   await page.click('#dvBox button:has-text("Watch the da Vinci")');
   await page.waitForFunction(() => /PRN 1/.test(document.querySelector('#dvWatch')?.textContent ?? ''), null, { timeout: 15000 });
   check('watch: a live status line', /\d+% · time 0 \/ left 0 · nozzles 200 \/ 199 °C · bed 80 °C · heating \(PRN 1\) · MCH 2,537414808/.test(await page.$eval('#dvWatch', (e) => e.textContent)), true);
@@ -169,6 +171,9 @@ const bedX = (page) => page.evaluate(() => window.umm.viewer.printer.bed.x);
   check('watch: only questions were sent (no M1, no file)', await page.evaluate(() => window.__dvSaid.every((c) => /^XYZ_@3D:[0678]$/.test(c))), true);
   await page.click('#dvBox button:has-text("Stop watching")');
   await page.waitForFunction(() => /Stopped watching/.test(document.querySelector('#dvBox .advice')?.textContent ?? ''), null, { timeout: 8000 }).catch(() => {});
+  await page.waitForTimeout(500);
+  const fw = forwarded.flatMap((f) => f.lines);
+  check('watch: the log also goes to /api/dvlog, one id', [/MDU:dvF200A000/.test(fw.join(' ')), fw.some((l) => /watch: .*PRN 1/.test(l)), new Set(forwarded.map((f) => f.id)).size, forwarded.every((f) => /^[0-9a-f]{8}$/.test(f.id))], [true, true, 1, true]);
   check('watch: stopped, log kept', [/Stopped watching/.test(await page.$eval('#dvBox .advice', (e) => e.textContent)), await page.$$eval('#dvBox details', (d) => d.length)], [true, 1]);
   await ctx.close();
 }
